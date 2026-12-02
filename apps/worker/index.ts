@@ -383,7 +383,7 @@ async function main() {
   console.log("Worker started with Docker sandboxing enabled ✓");
 
   let shuttingDown = false;
-  const WORKER_CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 4);
+  const WORKER_CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 2);
   const activeJobs = new Set<Promise<void>>();
 
   // Graceful shutdown handler
