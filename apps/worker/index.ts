@@ -801,13 +801,18 @@ async function handleSubmission(parsedResponse: any) {
             durationMs: timedOut ? TLE_MS : 0,
           }),
         );
+
+        // Stop early on resource-limit or runtime failures to avoid wasting CPU on remaining cases
+        if (timedOut || isOOM || hasRuntimeError) {
+          break;
+        }
       }
 
       const status = anyTimedOut
         ? "TLE"
         : anyOOM
           ? "MLE"
-          : anyRuntimeError && passedCount === 0
+          : anyRuntimeError
             ? "RuntimeError"
             : passedCount === testCases.length
               ? "Accepted"
