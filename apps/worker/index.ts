@@ -137,12 +137,64 @@ interface ExecutionSession {
   sourceFile: string;
   compiledBinaryPath?: string;
   compileError?: string;
+  containerName?: string;
+}
+
+async function removeContainer(containerName: string): Promise<void> {
+  try {
+    await runProcess("docker", ["rm", "-f", containerName], "", 3000);
+  } catch {}
+}
+
+async function startExecContainer(session: ExecutionSession): Promise<string> {
+  const image = DOCKER_IMAGE_BY_LANGUAGE[session.language];
+  if (!image) {
+    throw new Error(`Unsupported language: ${session.language}`);
+  }
+
+  let volumeMount: string;
+  if (session.language === "cpp" && session.compiledBinaryPath) {
+    volumeMount = `${session.compiledBinaryPath}:/bin/solution:ro`;
+  } else if (session.language === "python" || session.language === "javascript") {
+    const hostSourcePath = path.join(session.tmpDir, session.sourceFile);
+    volumeMount = `${hostSourcePath}:/code/${session.sourceFile}:ro`;
+  } else {
+    throw new Error(`Unsupported language: ${session.language}`);
+  }
+
+  const containerName = `leetcode-exec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const startArgs = [
+    "run",
+    "-d",
+    "--name", containerName,
+    "--network=none",
+    "--memory", DOCKER_MEMORY,
+    "--cpus", DOCKER_CPUS,
+    "--pids-limit", DOCKER_PIDS_LIMIT,
+    "--read-only",
+    "--security-opt=no-new-privileges",
+    "-v", volumeMount,
+    image,
+    "sleep", "300",
+  ];
+
+  const startResult = await runProcess("docker", startArgs, "", 5000);
+  if (startResult.exitCode !== 0 || startResult.timedOut) {
+    await removeContainer(containerName);
+    throw new Error(
+      startResult.error.trim() ||
+      startResult.output.trim() ||
+      "Failed to start sandbox container",
+    );
+  }
+
+  return containerName;
 }
 
 /**
  * Phase 1: Prepare execution environment.
- * For compiled languages (C++), compiles the binary ONCE.
- * For interpreted languages, performs quick syntax validation.
+ * For compiled languages (C++), compiles the binary ONCE, then starts a single sandbox container.
+ * For interpreted languages, starts a single sandbox container and validates syntax inside it.
  */
 async function prepareExecution(language: string, code: string): Promise<ExecutionSession> {
   const extension = EXTENSION_BY_LANGUAGE[language];
@@ -191,30 +243,28 @@ async function prepareExecution(language: string, code: string): Promise<Executi
       try {
         fs.chmodSync(session.compiledBinaryPath, 0o755);
       } catch {}
+      session.containerName = await startExecContainer(session);
     }
   } else if (language === "python") {
-    // Fast syntax validation
+    session.containerName = await startExecContainer(session);
+    // In-memory syntax check inside the same read-only container
     const checkArgs = [
-      "run",
-      "--rm",
-      "--network=none",
-      "-v", `${hostSourcePath}:/code/solution.py:ro`,
-      image,
-      "python3", "-m", "py_compile", "/code/solution.py",
+      "exec",
+      session.containerName,
+      "python3", "-B", "-c", "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')",
+      `/code/${sourceFile}`,
     ];
     const checkResult = await runProcess("docker", checkArgs, "", 5000);
     if (checkResult.exitCode !== 0) {
       session.compileError = checkResult.error.trim() || checkResult.output.trim() || "Python syntax error";
     }
   } else if (language === "javascript") {
-    // Fast syntax validation
+    session.containerName = await startExecContainer(session);
+    // Fast syntax validation inside the same container
     const checkArgs = [
-      "run",
-      "--rm",
-      "--network=none",
-      "-v", `${hostSourcePath}:/code/solution.js:ro`,
-      image,
-      "node", "--check", "/code/solution.js",
+      "exec",
+      session.containerName,
+      "node", "--check", `/code/${sourceFile}`,
     ];
     const checkResult = await runProcess("docker", checkArgs, "", 5000);
     if (checkResult.exitCode !== 0) {
@@ -226,7 +276,7 @@ async function prepareExecution(language: string, code: string): Promise<Executi
 }
 
 /**
- * Phase 2: Execute code against input in isolated Docker sandbox.
+ * Phase 2: Execute code against input in the session's isolated Docker sandbox.
  */
 async function runTestInSession(
   session: ExecutionSession,
@@ -243,53 +293,13 @@ async function runTestInSession(
     };
   }
 
-  const image = DOCKER_IMAGE_BY_LANGUAGE[session.language];
-  if (!image) {
-    return {
-      exitCode: -1,
-      output: "",
-      error: `Unsupported language: ${session.language}`,
-      timedOut: false,
-      durationMs: 0,
-    };
-  }
-  const containerName = `leetcode-exec-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-  let dockerArgs: string[];
+  let execCmd: string[];
   if (session.language === "cpp" && session.compiledBinaryPath) {
-    dockerArgs = [
-      "run",
-      "-i",
-      "--rm",
-      "--name", containerName,
-      "--network=none",
-      "--memory", DOCKER_MEMORY,
-      "--cpus", DOCKER_CPUS,
-      "--pids-limit", DOCKER_PIDS_LIMIT,
-      "--read-only",
-      "--security-opt=no-new-privileges",
-      "-v", `${session.compiledBinaryPath}:/bin/solution:ro`,
-      image,
-      "/bin/solution",
-    ];
-  } else if (session.language === "python" || session.language === "javascript") {
-    const hostSourcePath = path.join(session.tmpDir, session.sourceFile);
-    const execCmd = session.language === "python" ? ["python3", `/code/${session.sourceFile}`] : ["node", `/code/${session.sourceFile}`];
-    dockerArgs = [
-      "run",
-      "-i",
-      "--rm",
-      "--name", containerName,
-      "--network=none",
-      "--memory", DOCKER_MEMORY,
-      "--cpus", DOCKER_CPUS,
-      "--pids-limit", DOCKER_PIDS_LIMIT,
-      "--read-only",
-      "--security-opt=no-new-privileges",
-      "-v", `${hostSourcePath}:/code/${session.sourceFile}:ro`,
-      image,
-      ...execCmd,
-    ];
+    execCmd = ["/bin/solution"];
+  } else if (session.language === "python") {
+    execCmd = ["python3", "-B", `/code/${session.sourceFile}`];
+  } else if (session.language === "javascript") {
+    execCmd = ["node", `/code/${session.sourceFile}`];
   } else {
     return {
       exitCode: -1,
@@ -300,18 +310,28 @@ async function runTestInSession(
     };
   }
 
-  const result = await runProcess("docker", dockerArgs, input, timeoutMs);
+  if (!session.containerName) {
+    session.containerName = await startExecContainer(session);
+  }
+  const containerName = session.containerName;
 
-  if (result.timedOut) {
-    try {
-      await runProcess("docker", ["rm", "-f", containerName], "", 3000);
-    } catch {}
+  const result = await runProcess("docker", ["exec", "-i", containerName, ...execCmd], input, timeoutMs);
+
+  // Killing `docker exec` on timeout doesn't kill the in-container process; remove container to terminate it cleanly.
+  if (result.timedOut || result.exitCode === 137) {
+    session.containerName = undefined;
+    await removeContainer(containerName);
   }
 
   return result;
 }
 
-function cleanupSession(session: ExecutionSession) {
+async function cleanupSession(session: ExecutionSession) {
+  if (session.containerName) {
+    const containerName = session.containerName;
+    session.containerName = undefined;
+    await removeContainer(containerName);
+  }
   try {
     fs.rmSync(session.tmpDir, { recursive: true, force: true });
   } catch {}
@@ -627,7 +647,7 @@ async function handleRunRequest(data: {
       );
       await resultClient.expire(`run_results:${runId}`, 60);
     } finally {
-      cleanupSession(session);
+      await cleanupSession(session);
     }
   } catch (err: any) {
     console.error(`[Worker] Error running code for runId ${runId}:`, err);
@@ -834,7 +854,7 @@ async function handleSubmission(parsedResponse: any) {
         }),
       );
     } finally {
-      cleanupSession(session);
+      await cleanupSession(session);
     }
   } catch (submissionErr: any) {
     console.error(`Error processing submission ${submissionId}:`, submissionErr);
