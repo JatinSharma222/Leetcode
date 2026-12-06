@@ -21,6 +21,21 @@ export interface ExecutionSession {
   containerName?: string;
 }
 
+/** Restrictions applied to every sandbox container, compile or run. */
+function hardeningArgs(memory: string, cpus: string): string[] {
+  return [
+    "--network=none",
+    "--memory", memory,
+    "--memory-swap", memory, // no swap on top of the memory limit
+    "--cpus", cpus,
+    "--pids-limit", DOCKER_PIDS_LIMIT,
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--ulimit", "nofile=256:256",
+  ];
+}
+
 async function removeContainer(containerName: string): Promise<void> {
   try {
     await runProcess("docker", ["rm", "-f", containerName], "", 3000);
@@ -44,12 +59,7 @@ async function startExecContainer(session: ExecutionSession): Promise<string> {
     "run",
     "-d",
     "--name", containerName,
-    "--network=none",
-    "--memory", DOCKER_MEMORY,
-    "--cpus", DOCKER_CPUS,
-    "--pids-limit", DOCKER_PIDS_LIMIT,
-    "--read-only",
-    "--security-opt=no-new-privileges",
+    ...hardeningArgs(DOCKER_MEMORY, DOCKER_CPUS),
     "-v", volumeMount,
     image,
     "sleep", "300",
@@ -66,6 +76,16 @@ async function startExecContainer(session: ExecutionSession): Promise<string> {
   return containerName;
 }
 
+const COMPILE_MEMORY = "256m";
+const COMPILE_CPUS = "1.0";
+
+/** Runs the compiler as the worker's own uid so it can write into the private temp dir. */
+function hostUserArgs(): string[] {
+  return typeof process.getuid === "function" && typeof process.getgid === "function"
+    ? ["--user", `${process.getuid()}:${process.getgid()}`]
+    : [];
+}
+
 /**
  * Phase 1: prepare the execution environment.
  * C++ is compiled once, then a single sandbox container is started.
@@ -75,14 +95,13 @@ export async function prepareExecution(language: Language, code: string): Promis
   const extension = EXTENSION_BY_LANGUAGE[language];
   const image = DOCKER_IMAGE_BY_LANGUAGE[language];
 
+  // Private to the worker user; containers only see individual files mounted
+  // read-only, and the compiler runs as the worker's uid.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sandbox-"));
-  // Give the sandbox user inside the container access to the temp dir
-  try {
-    fs.chmodSync(tmpDir, 0o777);
-  } catch {}
+  fs.chmodSync(tmpDir, 0o700);
 
   const sourceFile = `solution.${extension}`;
-  fs.writeFileSync(path.join(tmpDir, sourceFile), code);
+  fs.writeFileSync(path.join(tmpDir, sourceFile), code, { mode: 0o644 });
 
   const session: ExecutionSession = { language, tmpDir, sourceFile };
 
@@ -90,9 +109,9 @@ export async function prepareExecution(language: Language, code: string): Promis
     const compileArgs = [
       "run",
       "--rm",
-      "--network=none",
-      "--memory=256m",
-      "--cpus=1.0",
+      ...hardeningArgs(COMPILE_MEMORY, COMPILE_CPUS),
+      ...hostUserArgs(),
+      "--tmpfs", "/tmp:size=64m,exec", // compiler scratch space
       "-v", `${tmpDir}:/sandbox`,
       image,
       "sh", "-c", "g++ -std=c++17 -O2 -o /sandbox/solution /sandbox/solution.cpp",
