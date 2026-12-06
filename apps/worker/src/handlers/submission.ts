@@ -16,17 +16,22 @@ async function publishEvent(submissionId: string, event: Record<string, unknown>
   await resultClient.publish(`submission_events:${submissionId}`, JSON.stringify(event));
 }
 
+/** Marks a submission as failed without running tests and notifies live viewers. */
+async function failSubmission(submissionId: string, status: "Failure" | "CompileError", output: string) {
+  await prisma.submission.update({
+    where: { id: submissionId },
+    data: { status, output },
+  });
+  await publishEvent(submissionId, { type: "completed", status, output, error: output });
+}
+
 export async function handleSubmission(job: SubmissionJob) {
   const { code, language, submissionId, questionId, userId } = job;
   console.log(`[Worker] Processing submission ${submissionId} for user ${userId}`);
 
   try {
     if (!isSupportedLanguage(language)) {
-      await prisma.submission.update({
-        where: { id: submissionId },
-        data: { status: "Failure", output: `Unsupported language: ${language}` },
-      });
-      return;
+      return await failSubmission(submissionId, "Failure", `Unsupported language: ${language}`);
     }
 
     const testCases = await prisma.testCase.findMany({
@@ -35,11 +40,7 @@ export async function handleSubmission(job: SubmissionJob) {
     });
 
     if (testCases.length === 0) {
-      await prisma.submission.update({
-        where: { id: submissionId },
-        data: { status: "Failure", output: "No test cases configured for this question." },
-      });
-      return;
+      return await failSubmission(submissionId, "Failure", "No test cases configured for this question.");
     }
 
     await publishEvent(submissionId, { type: "compiling" });
@@ -49,19 +50,9 @@ export async function handleSubmission(job: SubmissionJob) {
       if (session.compileError) {
         await prisma.submission.update({
           where: { id: submissionId },
-          data: {
-            status: "CompileError",
-            output: session.compileError,
-            passedCount: 0,
-            totalCount: testCases.length,
-          },
+          data: { passedCount: 0, totalCount: testCases.length },
         });
-        await publishEvent(submissionId, {
-          type: "completed",
-          status: "CompileError",
-          error: session.compileError,
-        });
-        return;
+        return await failSubmission(submissionId, "CompileError", session.compileError);
       }
 
       const outcomes: CaseOutcome[] = [];
@@ -131,10 +122,7 @@ export async function handleSubmission(job: SubmissionJob) {
   } catch (err: any) {
     console.error(`[Worker] Error processing submission ${submissionId}:`, err);
     try {
-      await prisma.submission.update({
-        where: { id: submissionId },
-        data: { status: "Failure", output: `Worker runtime error: ${err?.message || "Internal error"}` },
-      });
+      await failSubmission(submissionId, "Failure", `Worker runtime error: ${err?.message || "Internal error"}`);
     } catch (dbErr) {
       console.error("Failed to update submission status after error:", dbErr);
     }
