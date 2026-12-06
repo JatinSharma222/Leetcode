@@ -35,7 +35,7 @@ import {
   fetchUserSubmissions,
 } from "@/lib/api";
 import { setForkPayload } from "@/lib/drafts";
-import { defineObsidianTheme, OBSIDIAN_THEME } from "@/lib/monaco";
+import { defineEditorTheme, EDITOR_FONT_FAMILY, EDITOR_THEME } from "@/lib/monaco";
 import type {
   PaginationMetadata,
   Submission,
@@ -785,15 +785,15 @@ export default function Submissions() {
                           height="100%"
                           language={selected.language}
                           value={selected.code}
-                          beforeMount={defineObsidianTheme}
-                          theme={OBSIDIAN_THEME}
+                          beforeMount={defineEditorTheme}
+                          theme={EDITOR_THEME}
                           options={{
                             readOnly: true,
                             domReadOnly: true,
                             minimap: { enabled: false },
                             scrollBeyondLastLine: false,
                             fontSize: 12,
-                            fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+                            fontFamily: EDITOR_FONT_FAMILY,
                             lineNumbers: "on",
                             renderLineHighlight: "none",
                             padding: { top: 8, bottom: 8 },

@@ -1,45 +1,66 @@
 import type { Monaco } from "@monaco-editor/react";
 
-export const OBSIDIAN_THEME = "obsidian-precision";
+export const EDITOR_THEME = "california-light";
 
-export function defineObsidianTheme(monaco: Monaco) {
-  monaco.editor.defineTheme(OBSIDIAN_THEME, {
-    base: "vs-dark",
+/** Monospace stack shared by every Monaco instance. */
+export const EDITOR_FONT_FAMILY = "'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace";
+
+/**
+ * Light editor theme in the California Dream palette (Xcode-like syntax colors).
+ * The background is transparent so the editor sits on its glass panel.
+ */
+export function defineEditorTheme(monaco: Monaco) {
+  monaco.editor.defineTheme(EDITOR_THEME, {
+    base: "vs",
     inherit: true,
     rules: [
-      { token: "comment", foreground: "7D8597", fontStyle: "italic" },
-      { token: "keyword", foreground: "FB7185", fontStyle: "bold" },
-      { token: "string", foreground: "34D399" },
-      { token: "number", foreground: "A78BFA" },
-      { token: "type", foreground: "38BDF8" },
-      { token: "function", foreground: "60A5FA" },
-      { token: "variable", foreground: "F9FAFB" },
-      { token: "operator", foreground: "FB7185" },
-      { token: "delimiter", foreground: "9CA3AF" },
-      { token: "identifier", foreground: "F9FAFB" },
+      { token: "comment", foreground: "7A8699", fontStyle: "italic" },
+      { token: "keyword", foreground: "A0347F", fontStyle: "bold" },
+      { token: "string", foreground: "B4472C" },
+      { token: "number", foreground: "2F48B0" },
+      { token: "type", foreground: "1E6A86" },
+      { token: "type.identifier", foreground: "1E6A86" },
+      { token: "function", foreground: "24395B" },
+      { token: "variable", foreground: "15243C" },
+      { token: "identifier", foreground: "15243C" },
+      { token: "operator", foreground: "44546E" },
+      { token: "delimiter", foreground: "5A667C" },
+      { token: "predefined", foreground: "5B3FA8" },
     ],
     colors: {
-      "editor.background": "#0B0B0F",
-      "editor.foreground": "#F9FAFB",
-      "editor.lineHighlightBackground": "#16161F",
-      "editor.selectionBackground": "#D91E4540",
-      "editorCursor.foreground": "#D91E45",
-      "editorLineNumber.foreground": "#4B5563",
-      "editorLineNumber.activeForeground": "#F9FAFB",
-      "editor.selectionHighlightBackground": "#FFFFFF14",
-      "editor.wordHighlightBackground": "#FFFFFF0F",
-      "editor.wordHighlightBorder": "#FFFFFF1F",
-      "editor.wordHighlightStrongBackground": "#D91E4514",
-      "editor.wordHighlightStrongBorder": "#D91E4533",
-      "editor.wordHighlightTextBackground": "#FFFFFF0F",
-      "editor.wordHighlightTextBorder": "#FFFFFF1F",
-      "editorBracketMatch.background": "#D91E4530",
-      "editorBracketMatch.border": "#D91E4580",
-      "editorIndentGuide.background": "#1F1F28",
-      "editorIndentGuide.activeBackground": "#374151",
-      "editorGutter.background": "#0E0E12",
-      "scrollbarSlider.background": "#FFFFFF15",
-      "scrollbarSlider.hoverBackground": "#FFFFFF25",
+      "editor.background": "#00000000",
+      "editor.foreground": "#15243C",
+      "editorGutter.background": "#00000000",
+      "editor.lineHighlightBackground": "#4379A20D",
+      "editor.lineHighlightBorder": "#00000000",
+      "editor.selectionBackground": "#4379A233",
+      "editor.inactiveSelectionBackground": "#4379A21F",
+      "editorCursor.foreground": "#24395B",
+      "editorLineNumber.foreground": "#24395B4D",
+      "editorLineNumber.activeForeground": "#24395B",
+      "editor.selectionHighlightBackground": "#7FC8D633",
+      "editor.wordHighlightBackground": "#7FC8D626",
+      "editor.wordHighlightBorder": "#00000000",
+      "editor.wordHighlightStrongBackground": "#7FC8D640",
+      "editor.wordHighlightStrongBorder": "#00000000",
+      "editor.wordHighlightTextBackground": "#7FC8D626",
+      "editor.wordHighlightTextBorder": "#00000000",
+      "editorBracketMatch.background": "#F6DB9666",
+      "editorBracketMatch.border": "#00000000",
+      "editorIndentGuide.background1": "#24395B14",
+      "editorIndentGuide.activeBackground1": "#24395B33",
+      "editorWhitespace.foreground": "#24395B26",
+      "scrollbarSlider.background": "#24395B1F",
+      "scrollbarSlider.hoverBackground": "#24395B33",
+      "scrollbarSlider.activeBackground": "#24395B47",
+      "minimap.background": "#FFFFFF00",
+      "editorWidget.background": "#FFFFFFF2",
+      "editorWidget.border": "#24395B1F",
+      "editorSuggestWidget.background": "#FFFFFFF5",
+      "editorSuggestWidget.border": "#24395B1F",
+      "editorSuggestWidget.selectedBackground": "#4379A21F",
+      "editorHoverWidget.background": "#FFFFFFF5",
+      "editorHoverWidget.border": "#24395B1F",
     },
   });
 }

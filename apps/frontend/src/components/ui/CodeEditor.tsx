@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import MonacoEditor, { type OnMount } from "@monaco-editor/react";
 import { Check, Code2, Copy, Map, Maximize2, Minimize2, RotateCcw } from "lucide-react";
 
-import { defineObsidianTheme, OBSIDIAN_THEME } from "@/lib/monaco";
+import { defineEditorTheme, EDITOR_FONT_FAMILY, EDITOR_THEME } from "@/lib/monaco";
 
 interface CodeEditorProps {
   code: string;
@@ -40,8 +40,8 @@ export default function CodeEditor({
   onSubmitRef.current = onSubmit;
 
   const handleEditorMount: OnMount = (editor, monaco) => {
-    defineObsidianTheme(monaco);
-    monaco.editor.setTheme(OBSIDIAN_THEME);
+    defineEditorTheme(monaco);
+    monaco.editor.setTheme(EDITOR_THEME);
 
     editor.onKeyDown((event) => {
       if (!(event.metaKey || event.ctrlKey)) return;
@@ -168,12 +168,12 @@ export default function CodeEditor({
           value={code}
           onChange={(value) => onChange(value || "")}
           onMount={handleEditorMount}
-          theme={OBSIDIAN_THEME}
+          theme={EDITOR_THEME}
           options={{
             readOnly: disabled,
             minimap: { enabled: minimapEnabled },
             fontSize: 13,
-            fontFamily: "'JetBrains Mono', 'Fira Code', ui-monospace, monospace",
+            fontFamily: EDITOR_FONT_FAMILY,
             lineNumbers: "on",
             lineNumbersMinChars: 3,
             glyphMargin: false,

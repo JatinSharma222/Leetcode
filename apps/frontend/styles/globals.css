@@ -3,80 +3,139 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * "California Dream" — light, glassy, calm.
+ * Palette: navy #24395B · ocean #4379A2 · aqua #7FC8D6 · peach #F8C5AA · sand #F6DB96 · cream #FCF7EF
+ * Navy carries primary actions, ocean carries interaction (links, focus, selection);
+ * aqua/peach/sand live in the ambient background and soft tints only.
+ */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Surface hierarchy */
-  --surface-base: #0b0b0f;
-  --surface-elevated: #13131a;
-  --surface-hover: #1c1c26;
-  --surface-container-lowest: #0e0e12;
-  --surface-container-low: #1b1b1f;
-  --surface-container: #1f1f23;
-  --surface-container-high: #2a292e;
-  --surface-container-highest: #353439;
+  /* Raw palette */
+  --navy: #24395b;
+  --navy-hover: #1b2c47;
+  --ocean: #4379a2;
+  --ocean-hover: #36658a;
+  /* Ocean tuned for text on glass (>= 4.5:1 over every backdrop tint) */
+  --ocean-ink: #376a92;
+  --aqua: #7fc8d6;
+  --peach: #f8c5aa;
+  --sand: #f6db96;
+  --cream: #fcf7ef;
 
-  /* Brand accents and state colors */
-  --primary-container: #d91e45;
+  /* Ink (text) — all pass 4.5:1 on cream and on white glass */
+  --ink: #15243c;
+  --ink-secondary: #44546e;
+  --ink-muted: #5a667c;
+
+  /* Semantic states, tuned to sit inside the palette */
+  --success: #21735a;
+  --warning: #835a0c;
+  --danger: #a9432d;
+
+  /* Glass */
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.8);
+  --glass-subtle: rgba(255, 255, 255, 0.38);
+  --glass-edge: rgba(255, 255, 255, 0.78);
+  --hairline: rgba(36, 57, 91, 0.1);
+  --hairline-strong: rgba(36, 57, 91, 0.16);
+  --fill: rgba(36, 57, 91, 0.05);
+  --fill-strong: rgba(36, 57, 91, 0.09);
+  --shadow-glass: 0 1px 1px rgba(36, 57, 91, 0.04), 0 10px 36px -12px rgba(36, 57, 91, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-float: 0 2px 6px rgba(36, 57, 91, 0.06), 0 24px 60px -20px rgba(36, 57, 91, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --radius: 0.875rem;
+
+  /* Legacy token names, mapped onto the new system */
+  --surface-base: var(--glass-subtle);
+  --surface-elevated: var(--glass);
+  --surface-hover: var(--fill);
+  --surface-container-lowest: rgba(255, 255, 255, 0.5);
+  --surface-container-low: var(--fill);
+  --surface-container: var(--fill);
+  --surface-container-high: var(--fill-strong);
+  --surface-container-highest: var(--fill-strong);
+  --primary-container: var(--navy);
   --on-primary-container: #ffffff;
-  --brand-wine-deep: #9e1b32;
-  --status-accepted: #10b981;
-  --status-warning: #f59e0b;
-  --status-error: #f43f5e;
-  --tertiary: #4edea3;
-  --tertiary-container: #00845a;
-  --secondary-accent: #ffb95f;
+  --brand-wine-deep: var(--navy-hover);
+  --status-accepted: var(--success);
+  --status-warning: var(--warning);
+  --status-error: var(--danger);
+  --tertiary: var(--success);
+  --tertiary-container: var(--success);
+  --secondary-accent: var(--warning);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-secondary);
+  --text-muted: var(--ink-muted);
+  --border-hairline: var(--hairline);
+  --border-subtle: var(--hairline-strong);
 
-  /* Typography */
-  --text-primary: #f9fafb;
-  --text-secondary: #a5adba;
-  --text-muted: #8b93a3;
-
-  /* Borders */
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.14);
-
-  /* Semantic tokens */
-  --radius: 0.5rem;
-  --background: #0b0b0f;
-  --foreground: #f9fafb;
-  --card: #13131a;
-  --card-foreground: #f9fafb;
-  --popover: #13131a;
-  --popover-foreground: #f9fafb;
-  --primary: #d91e45;
+  --background: var(--cream);
+  --foreground: var(--ink);
+  --card: var(--glass);
+  --card-foreground: var(--ink);
+  --popover: var(--glass-strong);
+  --popover-foreground: var(--ink);
+  --primary: var(--ocean-ink);
   --primary-foreground: #ffffff;
-  --secondary: #1f1f23;
-  --secondary-foreground: #f9fafb;
-  --muted: #1b1b1f;
-  --muted-foreground: #a5adba;
-  --accent: #1c1c26;
-  --accent-foreground: #f9fafb;
-  --destructive: #f43f5e;
+  --secondary: var(--fill);
+  --secondary-foreground: var(--ink);
+  --muted: var(--fill);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--fill);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
   --destructive-foreground: #ffffff;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #d91e45;
+  --border: var(--hairline);
+  --input: var(--hairline-strong);
+  --ring: var(--ocean);
 
-  --pass: #10b981;
+  --pass: var(--success);
   --pass-foreground: #ffffff;
-  --fail: #f43f5e;
+  --fail: var(--danger);
   --fail-foreground: #ffffff;
-  --pending: #f59e0b;
+  --pending: var(--warning);
   --pending-foreground: #ffffff;
 
-  --diff-easy: #10b981;
-  --diff-medium: #f59e0b;
-  --diff-hard: #f43f5e;
+  --diff-easy: var(--success);
+  --diff-medium: var(--warning);
+  --diff-hard: var(--danger);
 }
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
 @theme inline {
+  --color-navy: var(--navy);
+  --color-navy-hover: var(--navy-hover);
+  --color-ocean: var(--ocean);
+  --color-ocean-hover: var(--ocean-hover);
+  --color-ocean-ink: var(--ocean-ink);
+  --color-aqua: var(--aqua);
+  --color-peach: var(--peach);
+  --color-sand: var(--sand);
+  --color-cream: var(--cream);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-subtle: var(--glass-subtle);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+
   --color-surface-base: var(--surface-base);
   --color-surface-elevated: var(--surface-elevated);
   --color-surface-hover: var(--surface-hover);
@@ -85,22 +144,18 @@
   --color-surface-container: var(--surface-container);
   --color-surface-container-high: var(--surface-container-high);
   --color-surface-container-highest: var(--surface-container-highest);
-
   --color-primary-container: var(--primary-container);
   --color-on-primary-container: var(--on-primary-container);
   --color-brand-wine-deep: var(--brand-wine-deep);
-
   --color-status-accepted: var(--status-accepted);
   --color-status-warning: var(--status-warning);
   --color-status-error: var(--status-error);
   --color-tertiary: var(--tertiary);
   --color-tertiary-container: var(--tertiary-container);
   --color-secondary-accent: var(--secondary-accent);
-
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
-
   --color-border-hairline: var(--border-hairline);
   --color-border-subtle: var(--border-subtle);
 
@@ -122,22 +177,48 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
   --color-pass: var(--pass);
   --color-pass-foreground: var(--pass-foreground);
   --color-fail: var(--fail);
   --color-fail-foreground: var(--fail-foreground);
   --color-pending: var(--pending);
   --color-pending-foreground: var(--pending-foreground);
-
   --color-easy: var(--diff-easy);
   --color-medium: var(--diff-medium);
   --color-hard: var(--diff-hard);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --shadow-glass: var(--shadow-glass);
+  --shadow-float: var(--shadow-float);
+}
+
+/* Frosted glass surfaces */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-glass);
+}
+
+@utility glass-strong {
+  background-color: var(--glass-strong);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-glass);
+}
+
+@utility glass-subtle {
+  background-color: var(--glass-subtle);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 @layer base {
@@ -145,16 +226,35 @@
     @apply border-border;
   }
 
-  html,
-  body {
-    @apply bg-surface-base text-text-primary;
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+  html {
+    background-color: var(--cream);
   }
 
   body {
     min-height: 100dvh;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    letter-spacing: -0.006em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Ambient "sunlit coast" backdrop that the glass surfaces blur */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 32rem at 8% -6%, rgba(127, 200, 214, 0.55), transparent 70%),
+      radial-gradient(38rem 30rem at 92% 0%, rgba(248, 197, 170, 0.6), transparent 70%),
+      radial-gradient(44rem 34rem at 78% 104%, rgba(246, 219, 150, 0.5), transparent 70%),
+      radial-gradient(36rem 30rem at 4% 96%, rgba(67, 121, 162, 0.2), transparent 70%),
+      linear-gradient(180deg, #fbf8f2 0%, var(--cream) 100%);
   }
 
   h1,
@@ -164,24 +264,24 @@
   h5,
   h6 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
+    color: var(--ink);
   }
 
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid color-mix(in srgb, var(--ocean) 70%, transparent);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgba(217, 30, 69, 0.35);
-    color: #ffffff;
+    background: rgba(67, 121, 162, 0.22);
+    color: inherit;
   }
 }
 
-/* Custom sleek dark scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
@@ -189,12 +289,15 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
+  background: rgba(36, 57, 91, 0.16);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(36, 57, 91, 0.28);
+  background-clip: padding-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -205,5 +308,14 @@
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Browsers without backdrop-filter get opaque-enough surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass: rgba(255, 255, 255, 0.9);
+    --glass-strong: rgba(255, 255, 255, 0.96);
+    --glass-subtle: rgba(255, 255, 255, 0.75);
   }
 }

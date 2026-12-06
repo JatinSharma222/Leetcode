@@ -3,17 +3,18 @@ import { Toaster as SonnerToaster } from "sonner";
 export function Toaster() {
   return (
     <SonnerToaster
-      theme="dark"
-      position="bottom-right"
+      theme="light"
+      position="bottom-center"
       closeButton
-      richColors
       toastOptions={{
         classNames: {
-          toast:
-            "border border-border-hairline bg-surface-elevated text-text-primary shadow-lg",
-          description: "text-text-muted",
-          actionButton: "bg-primary-container text-white",
-          cancelButton: "bg-surface-hover text-text-secondary",
+          toast: "!glass-strong !rounded-2xl !text-ink !font-sans",
+          title: "!text-[14px] !font-semibold",
+          description: "!text-ink-muted",
+          actionButton: "!rounded-full !bg-navy !text-white",
+          cancelButton: "!rounded-full !bg-fill !text-ink-secondary",
+          success: "[&_[data-icon]]:!text-success",
+          error: "[&_[data-icon]]:!text-danger",
         },
       }}
     />

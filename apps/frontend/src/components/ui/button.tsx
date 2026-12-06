@@ -4,27 +4,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium tracking-[-0.01em] transition-[background-color,color,box-shadow,transform] duration-200 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ocean/30 disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
+        /** The one main action on a surface (Submit, Sign in) */
         primary:
-          "bg-primary-container text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:bg-brand-wine-deep",
+          "bg-navy text-white shadow-[0_1px_2px_rgba(36,57,91,0.25),0_6px_16px_-6px_rgba(36,57,91,0.5),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-navy-hover",
+        /** Frosted pill for secondary actions (Run, filters) */
         secondary:
-          "border border-border-hairline bg-surface-hover text-text-primary hover:bg-surface-container-high",
-        outline:
-          "border border-border-subtle bg-transparent text-text-primary hover:bg-surface-hover",
-        ghost:
-          "text-text-secondary hover:bg-surface-hover hover:text-text-primary",
-        destructive:
-          "bg-status-error text-white hover:bg-status-error/90",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-white/80 bg-white/70 text-ink shadow-[0_1px_2px_rgba(36,57,91,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl hover:bg-white/90",
+        outline: "border border-hairline-strong bg-transparent text-ink hover:bg-fill",
+        ghost: "text-ink-secondary hover:bg-fill hover:text-ink",
+        destructive: "bg-danger text-white hover:bg-danger/90",
+        link: "rounded-md text-ocean-ink underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-7 px-2.5 text-[11px]",
-        default: "h-8 px-3",
-        lg: "h-10 px-4 text-sm",
-        icon: "h-8 w-8",
+        sm: "h-8 px-3.5 text-[13px] [&_svg]:size-3.5",
+        default: "h-9 px-4 text-sm [&_svg]:size-4",
+        lg: "h-11 px-6 text-[15px] [&_svg]:size-4",
+        icon: "h-9 w-9 [&_svg]:size-4",
+        "icon-sm": "h-8 w-8 [&_svg]:size-3.5",
       },
     },
     defaultVariants: {
