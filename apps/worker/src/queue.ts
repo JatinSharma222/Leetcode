@@ -69,11 +69,11 @@ export async function returnJob(raw: string) {
 async function failAbandonedSubmission(submissionId: string, output: string) {
   await prisma.submission.updateMany({
     where: { id: submissionId, status: "Processing" },
-    data: { status: "Failure", output },
+    data: { status: "InternalError", output },
   });
   await resultClient.publish(
     submissionEventsChannel(submissionId),
-    JSON.stringify({ type: "completed", status: "Failure", output, error: output }),
+    JSON.stringify({ type: "completed", status: "InternalError", output, error: output }),
   );
 }
 

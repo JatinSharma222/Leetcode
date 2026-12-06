@@ -100,12 +100,11 @@ model SubmissionResult {
 
 enum SubmissionStatus {
   Processing
-  Success
   Accepted
   WrongAnswer
-  Failure
   TLE
   MLE
   CompileError
   RuntimeError
+  InternalError
 }

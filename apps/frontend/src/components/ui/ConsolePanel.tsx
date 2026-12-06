@@ -133,14 +133,14 @@ export default function ConsolePanel({
     setTimeout(() => setCopiedField(null), 1500);
   };
 
-  const isRunAccepted = runResult?.status === "Accepted" || runResult?.status === "Success";
+  const isRunAccepted = runResult?.status === "Accepted";
   const runPassedCount =
     runResult?.cases?.filter((item) => item.passed).length ??
     (isRunAccepted ? (runResult?.cases?.length ?? 0) : 0);
   const runTotalCount = runResult?.cases?.length ?? 0;
 
   const isAccepted =
-    submissionResult?.status === "Success" || submissionResult?.status === "Accepted";
+    submissionResult?.status === "Accepted";
   const passedTests = submissionResult?.passedCount ?? 0;
   const totalTests = submissionResult?.totalCount ?? 0;
   const caseResults = submissionResult?.cases ?? [];

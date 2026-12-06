@@ -10,7 +10,7 @@ async function publishEvent(submissionId: string, event: Record<string, unknown>
 }
 
 /** Marks a submission as failed without running tests and notifies live viewers. */
-async function failSubmission(submissionId: string, status: "Failure" | "CompileError", output: string) {
+async function failSubmission(submissionId: string, status: "InternalError" | "CompileError", output: string) {
   await prisma.submission.update({
     where: { id: submissionId },
     data: { status, output },
@@ -29,7 +29,7 @@ export async function handleSubmission(job: SubmissionJob) {
     });
 
     if (testCases.length === 0) {
-      return await failSubmission(submissionId, "Failure", "No test cases configured for this question.");
+      return await failSubmission(submissionId, "InternalError", "No test cases configured for this question.");
     }
 
     await publishEvent(submissionId, { type: "compiling" });
@@ -111,7 +111,7 @@ export async function handleSubmission(job: SubmissionJob) {
   } catch (err: any) {
     console.error(`[Worker] Error processing submission ${submissionId}:`, err);
     try {
-      await failSubmission(submissionId, "Failure", `Worker runtime error: ${err?.message || "Internal error"}`);
+      await failSubmission(submissionId, "InternalError", `Worker runtime error: ${err?.message || "Internal error"}`);
     } catch (dbErr) {
       console.error("Failed to update submission status after error:", dbErr);
     }

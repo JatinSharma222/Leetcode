@@ -515,7 +515,7 @@ export default function Editor() {
       : null;
 
   const isSolved = pastSubmissions.some(
-    (submission) => submission.status === "Success" || submission.status === "Accepted",
+    (submission) => submission.status === "Accepted",
   );
   const hasAttempted = pastSubmissions.length > 0;
   const difficulty = getDifficultyMeta(question?.difficulty);

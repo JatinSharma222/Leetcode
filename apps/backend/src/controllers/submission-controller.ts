@@ -1,5 +1,9 @@
 import type { Request, Response } from "express";
-import { prisma } from "@repo/db";
+import { prisma, SubmissionStatus } from "@repo/db";
+
+function isSubmissionStatus(value: string): value is SubmissionStatus {
+  return (Object.values(SubmissionStatus) as string[]).includes(value);
+}
 import { getRedisClient } from "../lib/redis";
 import { listen } from "../lib/pubsub";
 import {
@@ -93,7 +97,6 @@ export const getSubmissionById = async (req: Request, res: Response) => {
   }
 };
 
-const ACCEPTED_STATUSES = new Set(["Success", "Accepted"]);
 
 function toDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -132,7 +135,7 @@ export const getSubmissionStats = async (req: Request, res: Response) => {
     ]);
 
     const acceptedSubmissions = submissions.filter((submission) =>
-      ACCEPTED_STATUSES.has(submission.status),
+      submission.status === "Accepted",
     );
     const solvedQuestionIds = [...new Set(acceptedSubmissions.map((submission) => submission.questionId))];
     const attemptedQuestionIds = [...new Set(submissions.map((submission) => submission.questionId))];
@@ -363,19 +366,16 @@ export const getSubmissions = async (req: Request, res: Response) => {
     const skip = (page - 1) * limit;
 
     const questionId = typeof req.query.questionId === "string" ? req.query.questionId : undefined;
-    const status = typeof req.query.status === "string" ? (req.query.status as any) : undefined;
+    const status =
+      typeof req.query.status === "string" && isSubmissionStatus(req.query.status)
+        ? req.query.status
+        : undefined;
     const language = typeof req.query.language === "string" ? req.query.language : undefined;
     const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
 
     const where: any = { userId };
     if (questionId) where.questionId = questionId;
-    if (status === "Accepted") {
-      where.status = { in: ["Accepted", "Success"] };
-    } else if (status === "RuntimeError") {
-      where.status = { in: ["RuntimeError", "Failure"] };
-    } else if (status) {
-      where.status = status;
-    }
+    if (status) where.status = status;
     if (language) where.language = language;
     if (search) {
       where.question = { title: { contains: search, mode: "insensitive" } };
@@ -473,7 +473,7 @@ export const submitCode = async (req: Request, res: Response) => {
       await prisma.submission.update({
         where: { id: submission.id },
         data: {
-          status: "Failure",
+          status: "InternalError",
           output: "System error: Failed to enqueue submission for evaluation.",
         },
       });

@@ -66,7 +66,7 @@ export async function handleRunRequest(job: RunJob) {
   try {
     const casesToRun = await loadCases(job);
     if (casesToRun.length === 0) {
-      return await sendRunResult(failure(runId, "Failure", "No test cases configured for this question."));
+      return await sendRunResult(failure(runId, "InternalError", "No test cases configured for this question."));
     }
 
     const session = await prepareExecution(language, code);
@@ -120,7 +120,7 @@ export async function handleRunRequest(job: RunJob) {
   } catch (err: any) {
     console.error(`[Worker] Error running code for runId ${runId}:`, err);
     await sendRunResult(
-      failure(runId, "Failure", `Execution engine error: ${err?.message || "Internal error"}`),
+      failure(runId, "InternalError", `Execution engine error: ${err?.message || "Internal error"}`),
     );
   }
 }

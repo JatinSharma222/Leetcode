@@ -8,20 +8,19 @@ export interface StatusMeta {
   tone: StatusTone;
 }
 
-const STATUS_META: Record<string, StatusMeta> = {
+const STATUS_META: Record<SubmissionStatus, StatusMeta> = {
   Processing: { label: "Processing", shortLabel: "Processing", tone: "warning" },
-  Success: { label: "Accepted", shortLabel: "Accepted", tone: "success" },
   Accepted: { label: "Accepted", shortLabel: "Accepted", tone: "success" },
   WrongAnswer: { label: "Wrong Answer", shortLabel: "Wrong Answer", tone: "danger" },
-  Failure: { label: "Runtime Error", shortLabel: "Runtime Error", tone: "danger" },
   TLE: { label: "Time Limit Exceeded", shortLabel: "TLE", tone: "warning" },
   MLE: { label: "Memory Limit Exceeded", shortLabel: "MLE", tone: "warning" },
   CompileError: { label: "Compilation Error", shortLabel: "Compile Error", tone: "danger" },
   RuntimeError: { label: "Runtime Error", shortLabel: "Runtime Error", tone: "danger" },
+  InternalError: { label: "Internal Error", shortLabel: "Internal Error", tone: "neutral" },
 };
 
 export function getStatusMeta(status: SubmissionStatus | string): StatusMeta {
-  return STATUS_META[status] ?? { label: status, shortLabel: status, tone: "neutral" };
+  return STATUS_META[status as SubmissionStatus] ?? { label: status, shortLabel: status, tone: "neutral" };
 }
 
 export const DIFFICULTY_META: Record<

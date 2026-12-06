@@ -1,13 +1,12 @@
 export type SubmissionStatus =
   | "Processing"
-  | "Success"
   | "Accepted"
   | "WrongAnswer"
-  | "Failure"
   | "TLE"
   | "MLE"
   | "CompileError"
-  | "RuntimeError";
+  | "RuntimeError"
+  | "InternalError";
 
 export type DifficultyLevel = "Easy" | "Medium" | "Hard";
 
@@ -89,7 +88,7 @@ export interface RunResultCase {
 
 export interface RunResultResponse {
   runId: string;
-  status: "Accepted" | "WrongAnswer" | "Failure" | "TLE" | "MLE" | "CompileError" | "RuntimeError" | "Success";
+  status: Exclude<SubmissionStatus, "Processing">;
   durationMs: number;
   output?: string;
   error?: string;
