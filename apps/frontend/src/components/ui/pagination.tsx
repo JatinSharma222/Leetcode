@@ -38,7 +38,7 @@ export function Pagination({ page, totalPages, onPageChange, className }: Pagina
       aria-label="Pagination"
       className={cn("flex items-center justify-between gap-3", className)}
     >
-      <p className="font-mono text-[11px] text-text-muted">
+      <p className="text-[13px] text-ink-muted">
         Page {page} of {totalPages}
       </p>
 
@@ -55,7 +55,7 @@ export function Pagination({ page, totalPages, onPageChange, className }: Pagina
 
         {getPageNumbers(page, totalPages).map((value, index) =>
           value === "ellipsis" ? (
-            <span key={`ellipsis-${index}`} className="px-1 font-mono text-xs text-text-muted">
+            <span key={`ellipsis-${index}`} className="px-1 text-sm text-ink-muted">
               …
             </span>
           ) : (
@@ -66,7 +66,7 @@ export function Pagination({ page, totalPages, onPageChange, className }: Pagina
               onClick={() => onPageChange(value)}
               aria-current={value === page ? "page" : undefined}
               aria-label={`Page ${value}`}
-              className="font-mono text-[11px]"
+              className="text-[13px] tabular-nums"
             >
               {value}
             </Button>

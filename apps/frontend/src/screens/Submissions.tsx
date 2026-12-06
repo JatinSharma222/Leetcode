@@ -1,28 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Copy,
-  Download,
-  FileCode2,
-  History,
-  Search,
-  Send,
-  Target,
-  Terminal,
-  X,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Copy, Download, History, Search } from "lucide-react";
 import MonacoEditor from "@monaco-editor/react";
 import { toast } from "sonner";
 
 import Navbar from "@/components/ui/Navbar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
@@ -44,10 +28,15 @@ import type {
 } from "@/lib/types";
 import {
   formatDateTime,
+  formatMemory,
   formatRelativeTime,
+  formatRuntime,
+  getLanguageLabel,
   getStatusMeta,
+  toneTextClass,
 } from "@/lib/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 
@@ -57,6 +46,7 @@ const VERDICT_OPTIONS = [
   { value: "WrongAnswer", label: "Wrong Answer" },
   { value: "RuntimeError", label: "Runtime Error" },
   { value: "TLE", label: "Time Limit Exceeded" },
+  { value: "MLE", label: "Memory Limit Exceeded" },
   { value: "CompileError", label: "Compile Error" },
 ];
 
@@ -79,35 +69,6 @@ const EMPTY_PAGINATION: PaginationMetadata = {
   total: 0,
   totalPages: 1,
 };
-
-function StatCard({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  accent,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: typeof Send;
-  accent: string;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
-        <CardTitle className="text-xs font-medium uppercase tracking-wide text-text-muted">
-          {label}
-        </CardTitle>
-        <Icon className={`h-4 w-4 ${accent}`} />
-      </CardHeader>
-      <CardContent className="space-y-1.5">
-        <p className="font-display text-2xl font-semibold tracking-tight text-text-primary">{value}</p>
-        <p className="text-xs text-text-muted">{detail}</p>
-      </CardContent>
-    </Card>
-  );
-}
 
 export default function Submissions() {
   usePageTitle("Submissions");
@@ -244,7 +205,6 @@ export default function Submissions() {
     await navigator.clipboard.writeText(text);
     setCopiedTarget(target);
     setTimeout(() => setCopiedTarget(null), 1500);
-    toast.success("Copied to clipboard");
   };
 
   const handleExportCSV = async () => {
@@ -320,513 +280,350 @@ export default function Submissions() {
     navigate(`/problem/${submission.questionId}`);
   };
 
-  const acceptanceRate = stats?.acceptanceRate ?? 0;
   const selected = detail && selectedSub && detail.id === selectedSub.id ? detail : selectedSub;
   const caseResults = detail?.results ?? [];
   const selectedMeta = selected ? getStatusMeta(selected.status) : null;
 
-  const languageSummary = useMemo(() => {
-    if (!stats) return "—";
-    const entries = Object.entries(stats.languageCounts);
-    if (entries.length === 0) return "—";
-    const [language, count] = entries.sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
-    const label = LANGUAGE_OPTIONS.find((option) => option.value === language)?.label ?? language;
-    return `${label} (${count})`;
+  const summary = useMemo(() => {
+    if (!stats) return null;
+    const parts = [
+      `${stats.totalSubmissions} ${stats.totalSubmissions === 1 ? "submission" : "submissions"}`,
+      `${Math.round(stats.acceptanceRate)}% accepted`,
+      `${stats.solvedCount} of ${stats.totalQuestions} problems solved`,
+    ];
+    const top = Object.entries(stats.languageCounts).sort((a, b) => b[1] - a[1])[0];
+    if (top) parts.push(`mostly ${getLanguageLabel(top[0])}`);
+    return parts.join(" · ");
   }, [stats]);
 
   return (
-    <div className="min-h-screen bg-surface-base font-sans text-text-primary">
+    <div className="min-h-dvh">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 pt-10 sm:px-6">
+        <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-              History
-            </p>
-            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight">Submissions</h1>
-            <p className="mt-1 max-w-2xl text-sm text-text-secondary">
-              Review verdicts, inspect submitted code, and reopen a solution in the editor.
+            <h1 className="text-[34px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[40px]">
+              Submissions
+            </h1>
+            <p className="mt-2 min-h-[1.5em] text-[17px] text-ink-secondary">
+              {statsLoading ? "Loading your history…" : summary ?? "Every verdict and the code behind it."}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={handleExportCSV} disabled={exporting}>
-              <Download />
-              {exporting ? "Exporting…" : "Export CSV"}
-            </Button>
-            <Button variant="primary" asChild>
-              <Link to="/">
-                <Terminal />
-                Practice
-              </Link>
-            </Button>
-          </div>
+          <Button onClick={handleExportCSV} disabled={exporting || pagination.total === 0}>
+            <Download />
+            {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
         </header>
 
         {error ? (
-          <Card className="mb-6 border-status-error/30 bg-status-error/5">
-            <CardContent className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-error" />
-                <div>
-                  <p className="text-sm font-medium text-text-primary">Could not load submissions</p>
-                  <p className="mt-0.5 text-xs text-text-muted">{error}</p>
-                </div>
+          <Card className="mb-6 flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+              <div>
+                <p className="text-[15px] font-medium text-ink">Couldn't load submissions</p>
+                <p className="mt-0.5 text-sm text-ink-muted">{error}</p>
               </div>
-              <Button variant="secondary" onClick={loadSubmissions}>
-                Try again
-              </Button>
-            </CardContent>
+            </div>
+            <Button onClick={loadSubmissions}>Try again</Button>
           </Card>
         ) : null}
 
-        <section aria-label="Submission statistics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {statsLoading || !stats ? (
-            Array.from({ length: 4 }).map((_, index) => (
-              <Card key={index}>
-                <CardHeader className="pb-2">
-                  <Skeleton className="h-3 w-24" />
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Skeleton className="h-8 w-16" />
-                  <Skeleton className="h-3 w-28" />
-                </CardContent>
-              </Card>
-            ))
-          ) : (
-            <>
-              <StatCard
-                label="Total submissions"
-                value={String(stats.totalSubmissions)}
-                detail={`${stats.recentSubmissions} in the last 7 days`}
-                icon={Send}
-                accent="text-tertiary"
-              />
-              <StatCard
-                label="Accepted"
-                value={String(stats.acceptedSubmissions)}
-                detail={`${acceptanceRate}% acceptance rate`}
-                icon={CheckCircle2}
-                accent="text-status-accepted"
-              />
-              <StatCard
-                label="Problems solved"
-                value={`${stats.solvedCount} / ${stats.totalQuestions}`}
-                detail={`${stats.attemptedCount} problems attempted`}
-                icon={Target}
-                accent="text-primary"
-              />
-              <StatCard
-                label="Active days"
-                value={String(stats.activeDays)}
-                detail={`Longest streak: ${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`}
-                icon={Clock}
-                accent="text-status-warning"
-              />
-            </>
-          )}
-        </section>
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by problem"
+              aria-label="Search submissions"
+              className="h-10 rounded-full pl-10"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter by verdict"
+              className="h-10 rounded-full sm:w-44"
+            >
+              {VERDICT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={languageFilter}
+              onChange={(event) => setLanguageFilter(event.target.value)}
+              aria-label="Filter by language"
+              className="h-10 rounded-full sm:w-40"
+            >
+              {LANGUAGE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            {hasActiveFilters ? (
+              <Button variant="ghost" onClick={resetFilters} className="h-10">
+                Clear
+              </Button>
+            ) : null}
+          </div>
+        </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <Card className="overflow-hidden lg:col-span-8">
-            <CardHeader className="gap-3 border-b border-border-hairline">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="text-base">Submission history</CardTitle>
-                  <p className="mt-1 text-xs text-text-muted">
-                    {loading
-                      ? "Loading submissions…"
-                      : `${pagination.total} ${pagination.total === 1 ? "submission" : "submissions"} found`}
-                  </p>
-                </div>
-                {hasActiveFilters ? (
-                  <Button variant="ghost" size="sm" onClick={resetFilters}>
-                    <X />
-                    Clear filters
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-                  <Input
-                    type="search"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search by problem title"
-                    aria-label="Search submissions"
-                    className="pl-9"
-                  />
-                </div>
-                <Select
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                  aria-label="Filter by verdict"
-                  className="sm:w-44"
-                >
-                  {VERDICT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  value={languageFilter}
-                  onChange={(event) => setLanguageFilter(event.target.value)}
-                  aria-label="Filter by language"
-                  className="sm:w-36"
-                >
-                  {LANGUAGE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </CardHeader>
-
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-border-hairline bg-surface-container-low/40 text-[11px] uppercase tracking-wide text-text-muted">
-                    <th scope="col" className="px-4 py-3 font-medium">Verdict</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Problem</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Passed</th>
-                    <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Language</th>
-                    <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Submitted</th>
-                    <th scope="col" className="w-10 px-4 py-3" />
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-border-hairline">
-                  {loading ? (
-                    Array.from({ length: 6 }).map((_, index) => (
-                      <tr key={index}>
-                        <td className="px-4 py-4"><Skeleton className="h-5 w-24 rounded-full" /></td>
-                        <td className="px-4 py-4"><Skeleton className="h-4 w-40" /></td>
-                        <td className="px-4 py-4"><Skeleton className="h-4 w-12" /></td>
-                        <td className="hidden px-4 py-4 sm:table-cell"><Skeleton className="h-5 w-16" /></td>
-                        <td className="hidden px-4 py-4 md:table-cell"><Skeleton className="h-4 w-20" /></td>
-                        <td className="px-4 py-4"><Skeleton className="h-4 w-4" /></td>
-                      </tr>
-                    ))
-                  ) : submissions.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-0">
-                        <EmptyState
-                          icon={History}
-                          title={hasActiveFilters ? "No matching submissions" : "No submissions yet"}
-                          description={
-                            hasActiveFilters
-                              ? "Try a different search term or clear the active filters."
-                              : "Solve a problem and submit your code to start building your history."
-                          }
-                          className="rounded-none border-0 bg-transparent"
-                          action={
-                            hasActiveFilters ? (
-                              <Button variant="secondary" size="sm" onClick={resetFilters}>
-                                Clear filters
-                              </Button>
-                            ) : (
-                              <Button variant="primary" size="sm" asChild>
-                                <Link to="/">
-                                  Browse problems
-                                  <ArrowRight />
-                                </Link>
-                              </Button>
-                            )
-                          }
-                        />
-                      </td>
-                    </tr>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <Card className="overflow-hidden lg:col-span-7">
+            {loading ? (
+              <ul aria-label="Loading submissions" className="divide-y divide-hairline">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <li key={index} className="flex items-center gap-4 px-5 py-4">
+                    <Skeleton className="h-2.5 w-2.5 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-48" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                    <Skeleton className="h-4 w-16" />
+                  </li>
+                ))}
+              </ul>
+            ) : submissions.length === 0 ? (
+              <EmptyState
+                icon={History}
+                title={hasActiveFilters ? "No matching submissions" : "No submissions yet"}
+                description={
+                  hasActiveFilters
+                    ? "Try a different search, or clear the filters."
+                    : "Submit a solution and your verdicts will collect here."
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button size="sm" onClick={resetFilters}>
+                      Clear filters
+                    </Button>
                   ) : (
-                    submissions.map((submission) => {
-                      const meta = getStatusMeta(submission.status);
-                      const isSelected = selectedSub?.id === submission.id;
-                      const passPercent = Math.round(
-                        (submission.passedCount / Math.max(submission.totalCount, 1)) * 100,
-                      );
-
-                      return (
-                        <tr
-                          key={submission.id}
-                          tabIndex={0}
-                          aria-selected={isSelected}
-                          onClick={() => setSelectedSub(submission)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              setSelectedSub(submission);
-                            }
-                          }}
-                          className={`cursor-pointer transition-colors hover:bg-surface-hover/50 ${
-                            isSelected ? "bg-surface-hover/70" : ""
-                          }`}
-                        >
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <Badge variant={meta.tone}>{meta.label}</Badge>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex flex-col">
-                              <span className="max-w-[240px] truncate text-xs font-medium text-text-primary">
-                                {submission.question?.title ?? submission.questionId}
-                              </span>
-                              <span className="font-mono text-[10px] text-text-muted">
-                                {submission.question?.difficulty ?? ""}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs text-text-primary">
-                                {submission.passedCount}/{submission.totalCount}
-                              </span>
-                              <div className="hidden h-1 w-12 overflow-hidden rounded-full bg-surface-container sm:block">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    passPercent === 100 ? "bg-status-accepted" : "bg-status-warning"
-                                  }`}
-                                  style={{ width: `${passPercent}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="hidden whitespace-nowrap px-4 py-3.5 sm:table-cell">
-                            <span className="font-mono text-[11px] uppercase text-text-secondary">
-                              {submission.language}
-                            </span>
-                          </td>
-                          <td
-                            className="hidden whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-text-muted md:table-cell"
-                            title={formatDateTime(submission.createdAt)}
-                          >
+                    <Button variant="primary" size="sm" asChild>
+                      <Link to="/">
+                        Browse problems
+                        <ArrowRight />
+                      </Link>
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-hairline" aria-label="Submission history">
+                {submissions.map((submission) => {
+                  const meta = getStatusMeta(submission.status);
+                  const isSelected = selectedSub?.id === submission.id;
+                  return (
+                    <li key={submission.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSub(submission)}
+                        aria-current={isSelected ? "true" : undefined}
+                        className={cn(
+                          "flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors focus-visible:outline-none",
+                          isSelected ? "bg-white/75" : "hover:bg-white/45 focus-visible:bg-white/55",
+                        )}
+                      >
+                        <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", toneDotClass(meta.tone))} aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-medium text-ink">
+                            {submission.question?.title ?? submission.questionId}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[13px] text-ink-muted">
+                            <span className={cn("font-medium", toneTextClass(meta.tone))}>{meta.label}</span>
+                            {" · "}
+                            {getLanguageLabel(submission.language)}
+                            {submission.status === "Accepted" && submission.timeMs != null
+                              ? ` · ${formatRuntime(submission.timeMs)}`
+                              : ""}
+                          </span>
+                        </span>
+                        <span className="hidden shrink-0 text-right sm:block">
+                          <span className="block text-[13px] tabular-nums text-ink-secondary">
+                            {submission.passedCount}/{submission.totalCount}
+                          </span>
+                          <span className="block text-xs text-ink-muted" title={formatDateTime(submission.createdAt)}>
                             {formatRelativeTime(submission.createdAt)}
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-text-muted" />
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             {pagination.totalPages > 1 ? (
-              <div className="border-t border-border-hairline p-4">
-                <Pagination
-                  page={pagination.page}
-                  totalPages={pagination.totalPages}
-                  onPageChange={setPage}
-                />
+              <div className="border-t border-hairline px-4 py-3">
+                <Pagination page={pagination.page} totalPages={pagination.totalPages} onPageChange={setPage} />
               </div>
             ) : null}
           </Card>
 
-          <div className="lg:col-span-4">
-            <Card className="lg:sticky lg:top-20">
+          <div className="lg:sticky lg:top-24 lg:col-span-5">
+            <Card>
               {selected && selectedMeta ? (
-                <>
-                  <CardHeader className="gap-2 border-b border-border-hairline">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant={selectedMeta.tone}>{selectedMeta.label}</Badge>
-                      <span className="font-mono text-[10px] text-text-muted">
-                        {selected.id.slice(0, 8)}
-                      </span>
-                    </div>
-                    <div>
-                      <CardTitle className="text-sm">
-                        {selected.question?.title ?? selected.questionId}
-                      </CardTitle>
-                      <p className="mt-1 text-[11px] text-text-muted">
-                        {formatRelativeTime(selected.createdAt)} · {selected.language}
-                      </p>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-4 pt-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-md border border-border-hairline bg-surface-base p-2.5">
-                        <p className="text-[10px] uppercase tracking-wide text-text-muted">
-                          Test cases
-                        </p>
-                        <p className="mt-1 font-mono text-sm font-semibold text-text-primary">
-                          {selected.passedCount} / {selected.totalCount}
-                        </p>
-                      </div>
-                      <div className="rounded-md border border-border-hairline bg-surface-base p-2.5">
-                        <p className="text-[10px] uppercase tracking-wide text-text-muted">
-                          Language
-                        </p>
-                        <p className="mt-1 font-mono text-sm font-semibold text-text-primary">
-                          {LANGUAGE_OPTIONS.find((option) => option.value === selected.language)?.label ??
-                            selected.language}
-                        </p>
-                      </div>
-                    </div>
-
-                    {detailLoading ? (
-                      <Skeleton className="h-8 w-full" />
-                    ) : caseResults.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-text-muted">
-                          <span>Per-test results</span>
-                          <span>
-                            {caseResults.filter((result) => result.passed).length} passed
-                          </span>
-                        </div>
-                        <div
-                          className="grid gap-1"
-                          style={{
-                            gridTemplateColumns: `repeat(${Math.min(caseResults.length, 30)}, minmax(0, 1fr))`,
-                          }}
-                        >
-                          {caseResults.map((result, index) => (
-                            <div
-                              key={result.id}
-                              className={`h-2 rounded-[2px] ${
-                                result.passed
-                                  ? "bg-status-accepted"
-                                  : result.timedOut
-                                    ? "bg-status-warning"
-                                    : "bg-status-error"
-                              }`}
-                              title={`Test case ${index + 1}: ${
-                                result.passed
-                                  ? "Passed"
-                                  : result.timedOut
-                                    ? "Timed out"
-                                    : "Failed"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wide text-text-muted">
-                          <span>Pass rate</span>
-                          <span>
-                            {Math.round(
-                              (selected.passedCount / Math.max(selected.totalCount, 1)) * 100,
-                            )}
-                            %
-                          </span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-surface-container">
-                          <div
-                            className="h-full rounded-full bg-status-accepted"
-                            style={{
-                              width: `${Math.round(
-                                (selected.passedCount / Math.max(selected.totalCount, 1)) * 100,
-                              )}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {selected.output ? (
-                      <div className="space-y-1.5 rounded-md border border-border-hairline bg-surface-base p-3">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[10px] uppercase tracking-wide text-text-muted">Output</p>
-                          <button
-                            type="button"
-                            onClick={() => copyText(selected.output ?? "", "output")}
-                            className="flex items-center gap-1 text-[11px] text-text-muted transition-colors hover:text-text-primary"
-                          >
-                            {copiedTarget === "output" ? (
-                              <CheckCircle2 className="h-3 w-3 text-status-accepted" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
-                          </button>
-                        </div>
-                        <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-5 text-text-primary">
-                          {selected.output}
-                        </pre>
-                      </div>
-                    ) : null}
-
-                    <div className="overflow-hidden rounded-md border border-border-hairline">
-                      <div className="flex items-center justify-between border-b border-border-hairline bg-surface-container-low px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <FileCode2 className="h-3.5 w-3.5 text-text-muted" />
-                          <span className="font-mono text-[11px] text-text-primary">
-                            solution.{LANGUAGE_EXTENSIONS[selected.language] ?? selected.language}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => copyText(selected.code, "code")}
-                            className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-                          >
-                            {copiedTarget === "code" ? (
-                              <CheckCircle2 className="h-3 w-3 text-status-accepted" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
-                          </button>
-                          <Button variant="ghost" size="sm" onClick={() => openInEditor(selected)}>
-                            Open in editor
-                            <ArrowRight />
-                          </Button>
-                        </div>
-                      </div>
-
-                      <div className="h-64">
-                        <MonacoEditor
-                          height="100%"
-                          language={selected.language}
-                          value={selected.code}
-                          beforeMount={defineEditorTheme}
-                          theme={EDITOR_THEME}
-                          options={{
-                            readOnly: true,
-                            domReadOnly: true,
-                            minimap: { enabled: false },
-                            scrollBeyondLastLine: false,
-                            fontSize: 12,
-                            fontFamily: EDITOR_FONT_FAMILY,
-                            lineNumbers: "on",
-                            renderLineHighlight: "none",
-                            padding: { top: 8, bottom: 8 },
-                            scrollbar: { verticalScrollbarSize: 5 },
-                            overviewRulerBorder: false,
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <p className="text-[11px] text-text-muted">
-                      Submitted {formatDateTime(selected.createdAt)}
+                <div className="space-y-5 p-6">
+                  <div>
+                    <p className={cn("text-[22px] font-semibold tracking-[-0.02em]", toneTextClass(selectedMeta.tone))}>
+                      {selectedMeta.label}
                     </p>
-                  </CardContent>
-                </>
+                    <Link
+                      to={`/problem/${selected.questionId}`}
+                      className="mt-0.5 inline-block text-[15px] font-medium text-ink hover:text-ocean-ink"
+                    >
+                      {selected.question?.title ?? selected.questionId}
+                    </Link>
+                    <p className="mt-0.5 text-[13px] text-ink-muted" title={formatDateTime(selected.createdAt)}>
+                      {formatRelativeTime(selected.createdAt)} · {getLanguageLabel(selected.language)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Chip label="Tests" value={`${selected.passedCount}/${selected.totalCount}`} />
+                    {selected.status === "Accepted" && formatRuntime(selected.timeMs) ? (
+                      <Chip label="Runtime" value={formatRuntime(selected.timeMs)!} />
+                    ) : null}
+                    {selected.status === "Accepted" && formatMemory(selected.memoryKb) ? (
+                      <Chip label="Memory" value={formatMemory(selected.memoryKb)!} />
+                    ) : null}
+                  </div>
+
+                  {detailLoading ? (
+                    <Skeleton className="h-2.5 w-40" />
+                  ) : caseResults.length > 0 ? (
+                    <div
+                      className="flex flex-wrap gap-1.5"
+                      aria-label={`${caseResults.filter((result) => result.passed).length} of ${selected.totalCount} tests passed`}
+                    >
+                      {Array.from({ length: Math.max(selected.totalCount, caseResults.length) }).map((_, index) => {
+                        const result = caseResults[index];
+                        return (
+                          <span
+                            key={index}
+                            title={`Test ${index + 1}: ${!result ? "Not run" : result.passed ? "Passed" : result.timedOut ? "Timed out" : "Failed"}`}
+                            className={cn(
+                              "h-2.5 w-2.5 rounded-full",
+                              !result
+                                ? "bg-fill-strong"
+                                : result.passed
+                                  ? "bg-success"
+                                  : result.timedOut
+                                    ? "bg-[#D4A64A]"
+                                    : "bg-danger",
+                            )}
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {selected.output && selected.status !== "Accepted" ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-ink-muted">
+                        <span className="font-medium">
+                          {selected.status === "CompileError" ? "Compiler output" : "Output"}
+                        </span>
+                        <CopyButton copied={copiedTarget === "output"} onClick={() => copyText(selected.output ?? "", "output")} />
+                      </div>
+                      <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-xl bg-danger/[0.06] p-3 font-mono text-[13px] leading-5 text-danger ring-1 ring-danger/20">
+                        {selected.output}
+                      </pre>
+                    </div>
+                  ) : null}
+
+                  <div className="overflow-hidden rounded-xl bg-white/60 ring-1 ring-hairline">
+                    <div className="flex items-center justify-between border-b border-hairline py-1.5 pl-3.5 pr-1.5">
+                      <span className="text-[13px] font-medium text-ink-secondary">
+                        solution.{LANGUAGE_EXTENSIONS[selected.language] ?? selected.language}
+                      </span>
+                      <CopyButton copied={copiedTarget === "code"} onClick={() => copyText(selected.code, "code")} />
+                    </div>
+                    <div className="h-72">
+                      <MonacoEditor
+                        height="100%"
+                        language={selected.language}
+                        value={selected.code}
+                        beforeMount={defineEditorTheme}
+                        theme={EDITOR_THEME}
+                        options={{
+                          readOnly: true,
+                          domReadOnly: true,
+                          minimap: { enabled: false },
+                          scrollBeyondLastLine: false,
+                          fontSize: 13,
+                          lineHeight: 20,
+                          fontFamily: EDITOR_FONT_FAMILY,
+                          lineNumbers: "on",
+                          lineNumbersMinChars: 3,
+                          renderLineHighlight: "none",
+                          folding: false,
+                          padding: { top: 10, bottom: 10 },
+                          scrollbar: { verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
+                          overviewRulerBorder: false,
+                          hideCursorInOverviewRuler: true,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <Button variant="primary" className="w-full" onClick={() => openInEditor(selected)}>
+                    Open in editor
+                    <ArrowRight />
+                  </Button>
+                </div>
               ) : (
-                <CardContent className="p-6">
-                  <EmptyState
-                    icon={History}
-                    title="Select a submission"
-                    description="Choose a row to inspect the verdict, test results, and source code."
-                    className="border-0 bg-transparent"
-                  />
-                </CardContent>
+                <EmptyState
+                  icon={History}
+                  title="Nothing selected"
+                  description="Choose a submission to see its verdict and code."
+                />
               )}
             </Card>
           </div>
         </div>
-
-        <p className="mt-4 text-[11px] text-text-muted">
-          Most used language: {languageSummary}
-        </p>
       </main>
     </div>
   );
+}
+
+function Chip({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-white/65 px-3 py-1.5 ring-1 ring-hairline">
+      <p className="text-[11px] text-ink-muted">{label}</p>
+      <p className="text-sm font-semibold tabular-nums text-ink">{value}</p>
+    </div>
+  );
+}
+
+function CopyButton({ copied, onClick }: { copied: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-fill hover:text-ink"
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
+function toneDotClass(tone: string) {
+  switch (tone) {
+    case "success":
+      return "bg-success";
+    case "danger":
+      return "bg-danger";
+    case "warning":
+      return "bg-[#D4A64A]";
+    default:
+      return "bg-ink-muted/50";
+  }
 }
