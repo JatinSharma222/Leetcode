@@ -4,16 +4,26 @@ import path from "path";
 import {
   DOCKER_CPUS,
   DOCKER_IMAGE_BY_LANGUAGE,
-  DOCKER_MEMORY,
   DOCKER_PIDS_LIMIT,
+  EXEC_GRACE_MS,
   EXTENSION_BY_LANGUAGE,
   SUPPORTED_LANGUAGES,
+  TIME_MULTIPLIER,
   type Language,
 } from "./config";
 import { runProcess, type RunResult } from "./process";
 
+export interface ExecutionLimits {
+  /** Base time limit before the per-language multiplier. */
+  timeLimitMs: number;
+  memoryLimitMb: number;
+}
+
 export interface ExecutionSession {
   language: Language;
+  /** Effective per-test time limit for this language. */
+  timeLimitMs: number;
+  memoryLimitMb: number;
   tmpDir: string;
   sourceFile: string;
   compiledBinaryPath?: string;
@@ -59,7 +69,7 @@ async function startExecContainer(session: ExecutionSession): Promise<string> {
     "run",
     "-d",
     "--name", containerName,
-    ...hardeningArgs(DOCKER_MEMORY, DOCKER_CPUS),
+    ...hardeningArgs(`${session.memoryLimitMb}m`, DOCKER_CPUS),
     "-v", volumeMount,
     image,
     "sleep", "300",
@@ -91,7 +101,11 @@ function hostUserArgs(): string[] {
  * C++ is compiled once, then a single sandbox container is started.
  * Interpreted languages start the container and run a syntax check inside it.
  */
-export async function prepareExecution(language: Language, code: string): Promise<ExecutionSession> {
+export async function prepareExecution(
+  language: Language,
+  code: string,
+  limits: ExecutionLimits,
+): Promise<ExecutionSession> {
   const extension = EXTENSION_BY_LANGUAGE[language];
   const image = DOCKER_IMAGE_BY_LANGUAGE[language];
 
@@ -103,7 +117,13 @@ export async function prepareExecution(language: Language, code: string): Promis
   const sourceFile = `solution.${extension}`;
   fs.writeFileSync(path.join(tmpDir, sourceFile), code, { mode: 0o644 });
 
-  const session: ExecutionSession = { language, tmpDir, sourceFile };
+  const session: ExecutionSession = {
+    language,
+    tmpDir,
+    sourceFile,
+    timeLimitMs: Math.round(limits.timeLimitMs * TIME_MULTIPLIER[language]),
+    memoryLimitMb: limits.memoryLimitMb,
+  };
 
   if (language === "cpp") {
     const compileArgs = [
@@ -159,14 +179,50 @@ function execCommandFor(session: ExecutionSession): string[] {
   }
 }
 
+const STATS_MARKER = "__JUDGE_STATS__";
+
 /**
- * Phase 2: run the prepared program against one stdin input.
+ * Extracts the stats line BusyBox `time` appends to stderr, removes it and
+ * time's own exit notice, and maps signal deaths to 128+signal exit codes.
+ * Only the last marker counts, so user output cannot spoof it.
  */
-export async function runTestInSession(
-  session: ExecutionSession,
-  input: string,
-  timeoutMs: number,
-): Promise<RunResult> {
+export function parseTimeStats(result: RunResult): RunResult {
+  const lines = result.error.split("\n");
+  while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+
+  const statsIndex = lines.length - 1;
+  const statsLine = lines[statsIndex];
+  if (!statsLine?.startsWith(STATS_MARKER)) return result;
+
+  const [, elapsed, maxRss] = statsLine.split(" ");
+  let exitCode = result.exitCode;
+  let removeFrom = statsIndex;
+
+  const notice = lines[statsIndex - 1] ?? "";
+  const signalMatch = notice.match(/^Command terminated by signal (\d+)$/);
+  if (signalMatch) {
+    exitCode = 128 + Number(signalMatch[1]);
+    removeFrom = statsIndex - 1;
+  } else if (/^Command exited with non-zero status \d+$/.test(notice)) {
+    removeFrom = statsIndex - 1;
+  }
+
+  const timeMs = Math.round(Number(elapsed) * 1000);
+  const memoryKb = Number(maxRss);
+  return {
+    ...result,
+    exitCode,
+    error: lines.slice(0, removeFrom).join("\n"),
+    timeMs: Number.isFinite(timeMs) ? timeMs : undefined,
+    memoryKb: Number.isFinite(memoryKb) ? memoryKb : undefined,
+  };
+}
+
+/**
+ * Phase 2: run the prepared program against one stdin input, measuring
+ * elapsed time and peak memory inside the sandbox.
+ */
+export async function runTestInSession(session: ExecutionSession, input: string): Promise<RunResult> {
   if (session.compileError) {
     return { exitCode: 1, output: "", error: session.compileError, timedOut: false, durationMs: 0 };
   }
@@ -176,12 +232,13 @@ export async function runTestInSession(
   }
   const containerName = session.containerName;
 
-  const result = await runProcess(
+  const raw = await runProcess(
     "docker",
-    ["exec", "-i", containerName, ...execCommandFor(session)],
+    ["exec", "-i", containerName, "time", "-f", `${STATS_MARKER} %e %M`, ...execCommandFor(session)],
     input,
-    timeoutMs,
+    session.timeLimitMs + EXEC_GRACE_MS,
   );
+  const result = raw.timedOut ? { ...raw, timeMs: session.timeLimitMs } : parseTimeStats(raw);
 
   // Killing `docker exec` does not kill the process inside the container; remove it instead.
   if (result.timedOut || result.exitCode === 137) {

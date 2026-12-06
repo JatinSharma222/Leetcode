@@ -6,7 +6,12 @@ export interface RunResult {
   output: string;
   error: string;
   timedOut: boolean;
+  /** Host-side wall time, including process/exec startup overhead. */
   durationMs: number;
+  /** In-sandbox elapsed time, when measured. */
+  timeMs?: number;
+  /** In-sandbox peak resident memory, when measured. */
+  memoryKb?: number;
 }
 
 /**

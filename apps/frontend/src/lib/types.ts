@@ -33,6 +33,9 @@ export interface Question {
   difficulty?: DifficultyLevel;
   category?: string | null;
   createdAt?: string;
+  timeLimitMs?: number;
+  memoryLimitMb?: number;
+  checker?: "exact" | "tokens" | "float";
   testCases?: TestCase[];
   _count?: {
     submissions: number;
@@ -50,6 +53,10 @@ export interface Submission {
   output?: string | null;
   passedCount: number;
   totalCount: number;
+  /** Slowest test runtime in ms, when measured */
+  timeMs?: number | null;
+  /** Highest peak memory in KB, when measured */
+  memoryKb?: number | null;
   createdAt: string;
   question?: {
     id: string;
@@ -63,6 +70,8 @@ export interface SubmissionResultRecord {
   testCaseId: string;
   passed: boolean;
   timedOut: boolean;
+  timeMs?: number | null;
+  memoryKb?: number | null;
   actualOutput: string | null;
   testCase: {
     id: string;
@@ -84,6 +93,7 @@ export interface RunResultCase {
   passed: boolean;
   timedOut: boolean;
   durationMs: number;
+  memoryKb?: number | null;
 }
 
 export interface RunResultResponse {
@@ -93,17 +103,27 @@ export interface RunResultResponse {
   output?: string;
   error?: string;
   executionTimeMs?: number;
+  memoryKb?: number | null;
   cases: RunResultCase[];
 }
 
 export interface SubmissionCaseResult {
   passed: boolean;
   timedOut: boolean;
+  timeMs?: number | null;
+  memoryKb?: number | null;
 }
 
 export type SubmissionStreamEvent =
   | { type: "compiling" }
-  | { type: "testcase"; current: number; total: number; passed: boolean; durationMs: number }
+  | {
+      type: "testcase";
+      current: number;
+      total: number;
+      passed: boolean;
+      durationMs: number;
+      memoryKb?: number | null;
+    }
   | {
       type: "completed";
       status: SubmissionStatus;
@@ -111,6 +131,8 @@ export type SubmissionStreamEvent =
       totalCount?: number;
       output?: string;
       error?: string;
+      timeMs?: number | null;
+      memoryKb?: number | null;
       cases?: SubmissionCaseResult[];
       submission?: Submission;
     };

@@ -75,6 +75,8 @@ export const getSubmissionById = async (req: Request, res: Response) => {
         testCaseId: result.testCaseId,
         passed: result.passed,
         timedOut: result.timedOut,
+        timeMs: result.timeMs,
+        memoryKb: result.memoryKb,
         actualOutput: result.testCase.isSample ? result.actualOutput : null,
         testCase: result.testCase.isSample
           ? {
@@ -262,9 +264,13 @@ async function loadFinalizedEvent(id: string) {
     passedCount: submission.passedCount,
     totalCount: submission.totalCount,
     output: submission.output,
+    timeMs: submission.timeMs,
+    memoryKb: submission.memoryKb,
     cases: submission.results.map((result) => ({
       passed: result.passed,
       timedOut: result.timedOut,
+      timeMs: result.timeMs,
+      memoryKb: result.memoryKb,
     })),
   };
 }

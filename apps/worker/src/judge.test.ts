@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateCase, isFatal, normalize, overallVerdict } from "./judge";
+import { evaluateCase, isFatal, normalize, outputMatches, overallVerdict } from "./judge";
 import type { RunResult } from "./process";
 
 const run = (overrides: Partial<RunResult> = {}): RunResult => ({
@@ -64,4 +64,35 @@ describe("overallVerdict", () => {
   it("prioritizes TLE over other failures", () => expect(overallVerdict([wrong, re, mle, tle])).toBe("TLE"));
   it("prioritizes MLE over runtime errors", () => expect(overallVerdict([re, mle])).toBe("MLE"));
   it("reports runtime errors over wrong answers", () => expect(overallVerdict([wrong, re])).toBe("RuntimeError"));
+});
+
+describe("outputMatches", () => {
+  it("exact ignores trailing whitespace but not spacing inside lines", () => {
+    expect(outputMatches("1 2 \n", "1 2")).toBe(true);
+    expect(outputMatches("1  2", "1 2")).toBe(false);
+  });
+  it("tokens ignores all whitespace layout", () => {
+    expect(outputMatches("1\n2   3", "1 2 3", "tokens")).toBe(true);
+    expect(outputMatches("1 2", "1 2 3", "tokens")).toBe(false);
+  });
+  it("float accepts small absolute and relative error", () => {
+    expect(outputMatches("0.3333333", "0.333333333", "float")).toBe(true);
+    expect(outputMatches("1000000.5", "1000000.4999999", "float")).toBe(true);
+    expect(outputMatches("0.34", "0.333", "float")).toBe(false);
+  });
+  it("float still compares non-numeric tokens exactly", () => {
+    expect(outputMatches("YES 1.0", "YES 1", "float")).toBe(true);
+    expect(outputMatches("NO 1.0", "YES 1", "float")).toBe(false);
+  });
+});
+
+describe("evaluateCase time limit", () => {
+  it("treats a measured runtime above the limit as a timeout", () => {
+    const o = evaluateCase(run({ output: "1", timeMs: 2100 }), "1", { timeLimitMs: 2000 });
+    expect(o.timedOut).toBe(true);
+    expect(o.passed).toBe(false);
+  });
+  it("accepts a runtime at the limit", () => {
+    expect(evaluateCase(run({ output: "1", timeMs: 2000 }), "1", { timeLimitMs: 2000 }).passed).toBe(true);
+  });
 });
