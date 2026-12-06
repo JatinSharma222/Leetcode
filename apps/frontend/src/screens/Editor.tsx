@@ -104,7 +104,7 @@ export default function Editor() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [leftPanePercent, setLeftPanePercent] = useState(45);
-  const [consoleHeight, setConsoleHeight] = useState(280);
+  const [consoleHeight, setConsoleHeight] = useState(340);
   const [isDraggingH, setIsDraggingH] = useState(false);
   const [isDraggingV, setIsDraggingV] = useState(false);
 
@@ -483,7 +483,7 @@ export default function Editor() {
       } else if (isDraggingV && rightPaneRef.current) {
         const rect = rightPaneRef.current.getBoundingClientRect();
         const nextHeight = rect.bottom - event.clientY;
-        if (nextHeight >= 140 && nextHeight <= 520) {
+        if (nextHeight >= 160 && nextHeight <= 640) {
           setConsoleHeight(nextHeight);
         }
       }
