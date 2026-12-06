@@ -14,6 +14,7 @@ docker compose up -d                                  # Postgres + Redis
 (cd apps/worker/docker && bash build-images.sh)       # sandbox images: leetcode-sandbox-{cpp,python,javascript}
 bun run db:migrate                                    # prisma migrate dev
 bun run db:seed                                       # sync packages/db/problems/* into the DB
+bun run db:seed:demo                                  # dev only: demo users (password123) + submissions of every verdict
 bun run db:generate                                   # regenerate Prisma client into packages/db/generated/prisma
 bun run problems:verify [id ...]                      # run reference solutions + starter stubs in the sandbox
 
