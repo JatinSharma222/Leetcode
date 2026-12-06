@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Sparkles } from "lucide-react";
 
 import AtelierLogo from "./AtelierLogo";
 import { Button } from "./button";
@@ -10,12 +10,16 @@ import { usePageTitle } from "@/lib/usePageTitle";
 
 type AuthMode = "signin" | "signup";
 
+/** Shared account created by `bun run db:seed:demo`, pre-filled so visitors can try the site. */
+const DEMO_USERNAME = "demo";
+const DEMO_PASSWORD = "password123";
+
 export default function AuthCredentials() {
   const navigate = useNavigate();
   const { login, register } = useAuth();
   const [mode, setMode] = useState<AuthMode>("signin");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(DEMO_USERNAME);
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,9 +76,19 @@ export default function AuthCredentials() {
     }
   };
 
+  const isDemoFilled = username === DEMO_USERNAME && password === DEMO_PASSWORD;
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setError(null);
+    // Don't carry the demo credentials into sign-up, and offer them again on the way back.
+    if (nextMode === "signup" && isDemoFilled) {
+      setUsername("");
+      setPassword("");
+    } else if (nextMode === "signin" && !username && !password) {
+      setUsername(DEMO_USERNAME);
+      setPassword(DEMO_PASSWORD);
+    }
   };
 
   const isSignIn = mode === "signin";
@@ -114,6 +128,16 @@ export default function AuthCredentials() {
             </button>
           ))}
         </div>
+
+        {isSignIn && isDemoFilled ? (
+          <div className="mb-5 flex items-start gap-2 rounded-xl bg-ocean/10 px-3.5 py-2.5 text-[13px] text-ink-secondary">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ocean-ink" />
+            <span>
+              Just looking around? The <span className="font-medium text-ink">demo</span> account is filled in, so
+              sign in to explore.
+            </span>
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
