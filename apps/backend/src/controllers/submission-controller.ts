@@ -1,8 +1,16 @@
 import type { Request, Response } from "express";
 import { prisma } from "@repo/db";
-import { createDedicatedRedisClient, getRedisClient } from "../lib/redis";
+import { getRedisClient } from "../lib/redis";
 import { listen } from "../lib/pubsub";
-import { runCodeSchema, submitCodeSchema } from "@repo/shared";
+import {
+  JOB_QUEUE,
+  RUN_RESULT_TIMEOUT_MS,
+  runCodeSchema,
+  runResultChannel,
+  submitCodeSchema,
+  type RunJob,
+  type SubmissionJob,
+} from "@repo/shared";
 import type { ZodError } from "zod";
 
 function firstIssue(error: ZodError): string {
@@ -449,16 +457,16 @@ export const submitCode = async (req: Request, res: Response) => {
 
     try {
       const redis = await getRedisClient();
-      await redis.lPush(
-        "problems",
-        JSON.stringify({
-          submissionId: submission.id,
-          userId,
-          questionId,
-          code,
-          language,
-        }),
-      );
+      const job: SubmissionJob = {
+        type: "submission",
+        submissionId: submission.id,
+        userId,
+        questionId,
+        code,
+        language,
+        attempt: 0,
+      };
+      await redis.lPush(JOB_QUEUE, JSON.stringify(job));
     } catch (queueErr) {
       console.error("Failed to push submission to Redis queue:", queueErr);
 
@@ -516,43 +524,46 @@ export const runCode = async (req: Request, res: Response) => {
     }
 
     const runId = crypto.randomUUID();
-    const redis = await getRedisClient();
+
+    // Listen before enqueueing so a fast result cannot be missed.
+    let resolveResult!: (message: string | null) => void;
+    const result = new Promise<string | null>((resolve) => (resolveResult = resolve));
+    let stopListening: () => void;
+    try {
+      stopListening = await listen(runResultChannel(runId), (message) => resolveResult(message));
+    } catch (subscribeErr) {
+      console.error("Failed to subscribe for run result:", subscribeErr);
+      return res.status(503).json({
+        message: "Queue service unavailable. Code run failed.",
+      });
+    }
+    const timer = setTimeout(() => resolveResult(null), RUN_RESULT_TIMEOUT_MS);
 
     try {
-      await redis.lPush(
-        "run_requests",
-        JSON.stringify({
-          runId,
-          userId,
-          questionId,
-          code,
-          language,
-          customTestCases: customTestCases || [],
-        }),
-      );
+      const redis = await getRedisClient();
+      const job: RunJob = {
+        type: "run",
+        runId,
+        userId,
+        questionId,
+        code,
+        language,
+        customTestCases: customTestCases ?? [],
+        enqueuedAt: Date.now(),
+      };
+      await redis.lPush(JOB_QUEUE, JSON.stringify(job));
     } catch (queueErr) {
-      console.error("Failed to push to run_requests queue:", queueErr);
+      console.error("Failed to enqueue run request:", queueErr);
+      clearTimeout(timer);
+      stopListening();
       return res.status(503).json({
         message: "Queue service unavailable. Code run failed.",
       });
     }
 
-    // Await ephemeral run result from worker (15s timeout) on dedicated blocking client
-    let rawResult = null;
-    let blockingRedis = null;
-    try {
-      blockingRedis = await createDedicatedRedisClient();
-      rawResult = await blockingRedis.brPop(`run_results:${runId}`, 15);
-    } catch (brPopErr) {
-      console.error("Error waiting for runner result on Redis:", brPopErr);
-      return res.status(500).json({ message: "Failed to retrieve execution result" });
-    } finally {
-      if (blockingRedis && blockingRedis.isOpen) {
-        try {
-          await blockingRedis.disconnect();
-        } catch { }
-      }
-    }
+    const rawResult = await result;
+    clearTimeout(timer);
+    stopListening();
 
     if (!rawResult) {
       return res.status(408).json({
@@ -562,7 +573,7 @@ export const runCode = async (req: Request, res: Response) => {
 
     let parsedResult;
     try {
-      parsedResult = JSON.parse(rawResult.element);
+      parsedResult = JSON.parse(rawResult);
     } catch {
       return res.status(500).json({ message: "Malformed runner result" });
     }

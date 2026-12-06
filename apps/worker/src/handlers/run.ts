@@ -1,17 +1,9 @@
 import { prisma } from "@repo/db";
-import { TLE_MS, isSupportedLanguage } from "../config";
+import { runResultChannel, type RunJob } from "@repo/shared";
+import { TLE_MS } from "../config";
 import { evaluateCase, normalize, overallVerdict, type CaseOutcome } from "../judge";
 import { resultClient } from "../redis";
 import { cleanupSession, prepareExecution, runTestInSession } from "../sandbox";
-
-export interface RunJob {
-  runId: string;
-  code: string;
-  language: string;
-  questionId: string;
-  userId: string;
-  customTestCases?: string[];
-}
 
 interface RunCaseResult {
   input: string;
@@ -34,9 +26,7 @@ interface RunResultPayload {
 }
 
 async function sendRunResult(payload: RunResultPayload) {
-  const key = `run_results:${payload.runId}`;
-  await resultClient.lPush(key, JSON.stringify(payload));
-  await resultClient.expire(key, 60);
+  await resultClient.publish(runResultChannel(payload.runId), JSON.stringify(payload));
 }
 
 function failure(runId: string, status: string, error: string): RunResultPayload {
@@ -46,7 +36,7 @@ function failure(runId: string, status: string, error: string): RunResultPayload
 async function loadCases(job: RunJob) {
   const { questionId, customTestCases } = job;
 
-  if (customTestCases && customTestCases.length > 0) {
+  if (customTestCases.length > 0) {
     // Only compare against public samples so hidden test cases cannot be exfiltrated
     const sampleCases = await prisma.testCase.findMany({ where: { questionId, isSample: true } });
     return customTestCases.map((input) => {
@@ -74,10 +64,6 @@ export async function handleRunRequest(job: RunJob) {
   console.log(`[Worker] Running test check for user ${userId}, runId: ${runId}`);
 
   try {
-    if (!isSupportedLanguage(language)) {
-      return await sendRunResult(failure(runId, "Failure", `Unsupported language: ${language}`));
-    }
-
     const casesToRun = await loadCases(job);
     if (casesToRun.length === 0) {
       return await sendRunResult(failure(runId, "Failure", "No test cases configured for this question."));

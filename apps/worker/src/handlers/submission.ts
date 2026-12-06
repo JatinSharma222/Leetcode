@@ -1,19 +1,12 @@
 import { prisma } from "@repo/db";
-import { TLE_MS, isSupportedLanguage } from "../config";
+import { submissionEventsChannel, type SubmissionJob } from "@repo/shared";
+import { TLE_MS } from "../config";
 import { evaluateCase, isFatal, overallVerdict, type CaseOutcome } from "../judge";
 import { resultClient } from "../redis";
 import { cleanupSession, prepareExecution, runTestInSession } from "../sandbox";
 
-export interface SubmissionJob {
-  submissionId: string;
-  userId: string;
-  questionId: string;
-  code: string;
-  language: string;
-}
-
 async function publishEvent(submissionId: string, event: Record<string, unknown>) {
-  await resultClient.publish(`submission_events:${submissionId}`, JSON.stringify(event));
+  await resultClient.publish(submissionEventsChannel(submissionId), JSON.stringify(event));
 }
 
 /** Marks a submission as failed without running tests and notifies live viewers. */
@@ -30,10 +23,6 @@ export async function handleSubmission(job: SubmissionJob) {
   console.log(`[Worker] Processing submission ${submissionId} for user ${userId}`);
 
   try {
-    if (!isSupportedLanguage(language)) {
-      return await failSubmission(submissionId, "Failure", `Unsupported language: ${language}`);
-    }
-
     const testCases = await prisma.testCase.findMany({
       where: { questionId },
       orderBy: { order: "asc" },
