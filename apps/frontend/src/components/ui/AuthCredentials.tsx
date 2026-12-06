@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
-import { AlertTriangle, ArrowRight, Eye, EyeOff, Lock, User } from "lucide-react";
+import { useNavigate } from "react-router";
+import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 import AtelierLogo from "./AtelierLogo";
 import { Button } from "./button";
@@ -77,124 +77,87 @@ export default function AuthCredentials() {
     setError(null);
   };
 
+  const isSignIn = mode === "signin";
+
   return (
-    <div className="mx-auto w-full max-w-md">
-      <Link
-        to="/"
-        className="mb-8 flex items-center justify-center gap-2.5 lg:hidden"
-        aria-label="AtelierCode home"
-      >
-        <AtelierLogo size={30} />
-        <span className="font-display text-lg font-semibold tracking-tight text-text-primary">
-          AtelierCode
-        </span>
-      </Link>
+    <div className="mx-auto w-full max-w-[400px]">
+      <div className="mb-8 flex flex-col items-center text-center">
+        <AtelierLogo size={56} className="drop-shadow-[0_8px_20px_rgba(36,57,91,0.25)]" />
+        <h1 className="mt-6 text-[32px] font-semibold leading-tight tracking-[-0.03em] text-ink">
+          {isSignIn ? "Welcome back" : "Create your account"}
+        </h1>
+        <p className="mt-2 text-[15px] text-ink-secondary">
+          {isSignIn ? "Sign in to continue practicing." : "Start solving problems in minutes."}
+        </p>
+      </div>
 
-      <div className="rounded-xl border border-border-hairline bg-surface-elevated p-6 shadow-xl sm:p-8">
-        <div className="mb-6 space-y-1.5">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary">
-            {mode === "signin" ? "Sign in" : "Create account"}
-          </h1>
-          <p className="text-sm text-text-secondary">
-            {mode === "signin"
-              ? "Continue to your problem set and submissions."
-              : "Create an account to start practicing."}
-          </p>
-        </div>
-
+      <div className="glass rounded-[28px] p-6 sm:p-8">
         <div
           role="tablist"
           aria-label="Authentication mode"
-          className="mb-6 grid grid-cols-2 gap-1 rounded-lg border border-border-hairline bg-surface-base p-1"
+          className="mb-6 grid grid-cols-2 gap-1 rounded-full bg-fill p-1"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "signin"}
-            onClick={() => switchMode("signin")}
-            className={`h-8 rounded-md text-xs font-medium transition-colors ${
-              mode === "signin"
-                ? "bg-surface-hover text-text-primary"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "signup"}
-            onClick={() => switchMode("signup")}
-            className={`h-8 rounded-md text-xs font-medium transition-colors ${
-              mode === "signup"
-                ? "bg-surface-hover text-text-primary"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            Sign up
-          </button>
+          {(["signin", "signup"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => switchMode(value)}
+              className={`h-9 rounded-full text-sm font-medium transition-all duration-200 ${
+                mode === value
+                  ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              {value === "signin" ? "Sign in" : "Create account"}
+            </button>
+          ))}
         </div>
-
-        {error ? (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-2 rounded-md border border-status-error/30 bg-status-error/10 p-3 text-xs text-status-error"
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="auth-username" className="text-xs font-medium text-text-secondary">
-                Username
-              </label>
-              {mode === "signup" ? (
-                <span className="text-[11px] text-text-muted">3–30 characters</span>
-              ) : null}
-            </div>
-            <div className="relative">
-              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-              <Input
-                id="auth-username"
-                name="username"
-                type="text"
-                required
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                placeholder="your username"
-                className="h-10 pl-9 text-base sm:text-sm"
-                aria-invalid={Boolean(error)}
-              />
-            </div>
+            <label htmlFor="auth-username" className="text-[13px] font-medium text-ink-secondary">
+              Username
+            </label>
+            <Input
+              id="auth-username"
+              name="username"
+              type="text"
+              required
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              autoFocus
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              placeholder="username"
+              className="h-11 text-base sm:text-[15px]"
+              aria-invalid={Boolean(error)}
+              aria-describedby={isSignIn ? undefined : "auth-username-hint"}
+            />
+            {!isSignIn ? (
+              <p id="auth-username-hint" className="text-xs text-ink-muted">
+                3–30 letters, numbers, or underscores.
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor="auth-password" className="text-xs font-medium text-text-secondary">
-                Password
-              </label>
-              {mode === "signup" ? (
-                <span className="text-[11px] text-text-muted">At least 8 characters</span>
-              ) : null}
-            </div>
+            <label htmlFor="auth-password" className="text-[13px] font-medium text-ink-secondary">
+              Password
+            </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <Input
                 id="auth-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 required
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                autoComplete={isSignIn ? "current-password" : "new-password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-                className="h-10 pl-9 pr-10 text-base sm:text-sm"
+                placeholder={isSignIn ? "password" : "at least 8 characters"}
+                className="h-11 pr-11 text-base sm:text-[15px]"
                 aria-invalid={Boolean(error)}
               />
               <button
@@ -202,40 +165,49 @@ export default function AuthCredentials() {
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted transition-colors hover:text-text-primary"
+                className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-fill hover:text-ink"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            disabled={loading}
-            className="mt-2 w-full"
-          >
+          {error ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-danger/8 px-3.5 py-2.5 text-[13px] text-danger"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          <Button type="submit" variant="primary" size="lg" disabled={loading} className="mt-2 w-full">
             {loading ? (
               <>
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/80 border-t-transparent" />
-                {mode === "signin" ? "Signing in…" : "Creating account…"}
+                {isSignIn ? "Signing in…" : "Creating account…"}
               </>
             ) : (
               <>
-                {mode === "signin" ? "Sign in" : "Create account"}
+                {isSignIn ? "Sign in" : "Create account"}
                 <ArrowRight />
               </>
             )}
           </Button>
         </form>
-
-        <p className="mt-5 text-center text-[11px] leading-5 text-text-muted">
-          {mode === "signin"
-            ? "New to AtelierCode? Select Sign up above to create an account."
-            : "Already have an account? Select Sign in above."}
-        </p>
       </div>
+
+      <p className="mt-6 text-center text-sm text-ink-secondary">
+        {isSignIn ? "New here? " : "Already have an account? "}
+        <button
+          type="button"
+          onClick={() => switchMode(isSignIn ? "signup" : "signin")}
+          className="rounded font-medium text-ocean-ink hover:underline"
+        >
+          {isSignIn ? "Create an account" : "Sign in"}
+        </button>
+      </p>
     </div>
   );
 }

@@ -1,16 +1,15 @@
-import React from "react";
+import React, { useId } from "react";
 
 interface AtelierLogoProps extends React.SVGProps<SVGSVGElement> {
   size?: number;
-  showBackground?: boolean;
 }
 
-export default function AtelierLogo({
-  size = 32,
-  showBackground = true,
-  className = "",
-  ...props
-}: AtelierLogoProps) {
+/** App-icon style mark: an "A" under a low sun on a navy-to-ocean sky. */
+export default function AtelierLogo({ size = 32, className = "", ...props }: AtelierLogoProps) {
+  const id = useId();
+  const sky = `${id}-sky`;
+  const sheen = `${id}-sheen`;
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -19,38 +18,23 @@ export default function AtelierLogo({
       width={size}
       height={size}
       className={className}
+      aria-hidden="true"
       {...props}
     >
-      {showBackground && (
-        <rect
-          width="64"
-          height="64"
-          rx="14"
-          fill="#13131A"
-          stroke="#FFFFFF"
-          strokeOpacity="0.1"
-          strokeWidth="1.2"
-        />
-      )}
       <defs>
-        <linearGradient id="brandGrad" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FF4B72" />
-          <stop offset="50%" stopColor="#E11D48" />
-          <stop offset="100%" stopColor="#9E1B32" />
+        <linearGradient id={sky} x1="10" y1="4" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4379A2" />
+          <stop offset="100%" stopColor="#24395B" />
+        </linearGradient>
+        <linearGradient id={sheen} x1="32" y1="0" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
       </defs>
-      {/* Architectural atelier 'A' intersected with crisp code chevron bracket */}
-      <path
-        d="M32 14 L46 48 L39.5 48 L35.5 38 L28.5 38 L24.5 48 L18 48 Z"
-        fill="url(#brandGrad)"
-      />
-      {/* Sleek negative space apex cutout */}
-      <path d="M32 23.5 L36 33 L28 33 Z" fill={showBackground ? "#13131A" : "#0B0B0F"} />
-      {/* Precision code delimiter / accent diamond notch */}
-      <rect x="29" y="39" width="6" height="2" rx="1" fill="#FFFFFF" fillOpacity="0.9" />
-      {/* Compiler node dot */}
-      <circle cx="48" cy="18" r="2.5" fill="#E11D48" />
-      <circle cx="48" cy="18" r="1" fill="#FFFFFF" />
+      <rect width="64" height="64" rx="15" fill={`url(#${sky})`} />
+      <rect width="64" height="64" rx="15" fill={`url(#${sheen})`} />
+      <circle cx="45" cy="19" r="5.5" fill="#F6DB96" />
+      <path d="M32 15 47 49h-7l-3.2-8H27.2L24 49h-7L32 15Zm0 13.5L29.4 35h5.2L32 28.5Z" fill="#FCF7EF" />
     </svg>
   );
 }
