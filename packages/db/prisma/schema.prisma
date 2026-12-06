@@ -36,7 +36,11 @@ model Question {
   description      String
   difficulty       Difficulty   @default(Easy)
   category         String?
+  /// Starter stubs keyed by language (python, javascript, cpp)
   starterTemplates Json?
+  hints            String[]     @default([])
+  /// { approach, timeComplexity, spaceComplexity, explanation }
+  editorial        Json?
 
   /// Base wall-clock limit per test; scaled per language by the worker.
   timeLimitMs   Int           @default(2000)

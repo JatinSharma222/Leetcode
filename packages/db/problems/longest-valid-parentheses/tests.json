@@ -1,0 +1,37 @@
+[
+  {
+    "input": "(()",
+    "output": "2",
+    "sample": true
+  },
+  {
+    "input": ")()())",
+    "output": "4",
+    "sample": true
+  },
+  {
+    "input": "",
+    "output": "0",
+    "sample": true
+  },
+  {
+    "input": "()(()",
+    "output": "2",
+    "sample": false
+  },
+  {
+    "input": "()(())",
+    "output": "6",
+    "sample": false
+  },
+  {
+    "input": "((()))())",
+    "output": "8",
+    "sample": false
+  },
+  {
+    "input": "))))((((",
+    "output": "0",
+    "sample": false
+  }
+]

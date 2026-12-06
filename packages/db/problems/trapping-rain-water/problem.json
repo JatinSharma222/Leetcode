@@ -1,0 +1,19 @@
+{
+  "title": "Trapping Rain Water",
+  "difficulty": "Hard",
+  "category": "Two Pointers & Monotonic Stack",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Water above bar i is min(highest bar to the left, highest bar to the right) - height[i].",
+    "Precomputing left and right maxima works in O(N) space. Can two pointers avoid that?",
+    "Advance from the side with the lower maximum: its water level is already decided."
+  ],
+  "editorial": {
+    "approach": "Two Pointers with Running Maxima",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(1)",
+    "explanation": "Keep left/right pointers and the max height seen from each side. If height[left] < height[right], the left side's water is bounded by leftMax: add leftMax - height[left] and move left. Otherwise do the same on the right. Each bar is visited once."
+  }
+}

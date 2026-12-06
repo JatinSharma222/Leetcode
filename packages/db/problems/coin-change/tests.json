@@ -1,0 +1,27 @@
+[
+  {
+    "input": "1 2 5\n11",
+    "output": "3",
+    "sample": true
+  },
+  {
+    "input": "2\n3",
+    "output": "-1",
+    "sample": true
+  },
+  {
+    "input": "1\n0",
+    "output": "0",
+    "sample": true
+  },
+  {
+    "input": "186 419 83 408\n6249",
+    "output": "20",
+    "sample": false
+  },
+  {
+    "input": "2 5 10 1\n27",
+    "output": "4",
+    "sample": false
+  }
+]

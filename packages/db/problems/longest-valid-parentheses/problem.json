@@ -1,0 +1,19 @@
+{
+  "title": "Longest Valid Parentheses",
+  "difficulty": "Hard",
+  "category": "Stack & Dynamic Programming",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Push indices, not characters, onto a stack.",
+    "Seed the stack with -1 as the boundary before the first valid substring.",
+    "On ')', pop; if the stack becomes empty push the current index as a new boundary, otherwise the valid length is i - stack.top."
+  ],
+  "editorial": {
+    "approach": "Index Stack",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(N)",
+    "explanation": "Start with stack = [-1]. For '(' push i. For ')' pop; if the stack is now empty, push i as the new base; otherwise update best = max(best, i - top). The base index marks where the current run of valid parentheses begins."
+  }
+}

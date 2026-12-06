@@ -1,0 +1,19 @@
+{
+  "title": "Longest Substring Without Repeating Characters",
+  "difficulty": "Medium",
+  "category": "Sliding Window",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Maintain a window [left, right] that never contains a repeated character.",
+    "Remember the last index where each character appeared.",
+    "When s[right] was seen inside the window, jump left past its previous position."
+  ],
+  "editorial": {
+    "approach": "Sliding Window with Last-Seen Index",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(min(N, Σ))",
+    "explanation": "Expand the window one character at a time. If the character's last occurrence is at or after left, move left to that index + 1. Record the character's new index and update the best window length right - left + 1."
+  }
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "input": "abcabcbb",
+    "output": "3",
+    "sample": true
+  },
+  {
+    "input": "bbbbb",
+    "output": "1",
+    "sample": true
+  },
+  {
+    "input": "pwwkew",
+    "output": "3",
+    "sample": true
+  },
+  {
+    "input": "",
+    "output": "0",
+    "sample": false
+  },
+  {
+    "input": "dvdf",
+    "output": "3",
+    "sample": false
+  },
+  {
+    "input": "anviaj",
+    "output": "5",
+    "sample": false
+  },
+  {
+    "input": "abcdefghijklmnopqrstuvwxyz",
+    "output": "26",
+    "sample": false
+  }
+]

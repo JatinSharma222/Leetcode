@@ -1,0 +1,19 @@
+{
+  "title": "Product of Array Except Self",
+  "difficulty": "Medium",
+  "category": "Arrays & Prefix Sum",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "The answer at i is (product of everything left of i) × (product of everything right of i).",
+    "Compute prefix products in one pass and suffix products in a second pass.",
+    "You can store prefixes in the output array and fold suffixes in with a single running variable."
+  ],
+  "editorial": {
+    "approach": "Prefix and Suffix Products",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(1) extra",
+    "explanation": "First pass: out[i] = product of nums[0..i-1]. Second pass from the right with a running suffix product: out[i] *= suffix; suffix *= nums[i]. No division is needed, so zeros are handled naturally."
+  }
+}

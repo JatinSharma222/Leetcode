@@ -1,0 +1,19 @@
+{
+  "title": "Container With Most Water",
+  "difficulty": "Medium",
+  "category": "Two Pointers",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "The area between two lines is limited by the shorter one.",
+    "Start with the widest container: one pointer at each end.",
+    "Moving the taller line inward can never help, so always move the shorter one."
+  ],
+  "editorial": {
+    "approach": "Two Pointers",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(1)",
+    "explanation": "Place pointers at both ends and compute min(h[l], h[r]) * (r - l). Then move the pointer at the shorter line inward, since any container keeping it would be both narrower and no taller. Track the maximum area seen."
+  }
+}

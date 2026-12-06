@@ -1,0 +1,18 @@
+{
+  "title": "Best Time to Buy and Sell Stock",
+  "difficulty": "Easy",
+  "category": "Arrays & Dynamic Programming",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "For each day, the best sale is the current price minus the lowest price seen before it.",
+    "Track the minimum price so far as you scan once from left to right."
+  ],
+  "editorial": {
+    "approach": "Running Minimum",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(1)",
+    "explanation": "Keep the lowest price seen so far. At each day, the profit of selling today is price - minSoFar; keep the maximum of these. If prices only fall, the answer stays 0."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "title": "Two Sum",
+  "difficulty": "Easy",
+  "category": "Arrays & Hash Table",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Consider using a hash map to remember values you have encountered and their corresponding indices.",
+    "For each number x in the array, check if target - x is already stored in your hash map.",
+    "If target - x is found, you have found the pair! Otherwise, insert x and its index into the map."
+  ],
+  "editorial": {
+    "approach": "One-Pass Hash Map",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(N)",
+    "explanation": "While iterating through the array once, compute the complement (target - num). Check in O(1) average time if the complement exists in the hash map. If it does, return the complement index and the current index. If not, record the current value and index."
+  }
+}

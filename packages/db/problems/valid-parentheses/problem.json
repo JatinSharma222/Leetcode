@@ -1,0 +1,19 @@
+{
+  "title": "Valid Parentheses",
+  "difficulty": "Easy",
+  "category": "Stack",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "The most recently opened bracket must be the first one closed. Which data structure gives you last-in, first-out access?",
+    "Push every opening bracket. On a closing bracket, the top of the stack must be its matching opener.",
+    "The string is valid only if no mismatch occurred and the stack is empty at the end."
+  ],
+  "editorial": {
+    "approach": "Stack Matching",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(N)",
+    "explanation": "Scan left to right. Push opening brackets onto a stack. For a closing bracket, fail if the stack is empty or its top is not the matching opener; otherwise pop. After the scan, the string is valid exactly when the stack is empty."
+  }
+}

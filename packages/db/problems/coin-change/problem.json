@@ -1,0 +1,19 @@
+{
+  "title": "Coin Change",
+  "difficulty": "Medium",
+  "category": "Dynamic Programming",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Greedy (always take the largest coin) fails for some coin systems. Think in terms of subproblems.",
+    "Let dp[x] be the fewest coins that make amount x. How does dp[x] relate to dp[x - coin]?",
+    "Initialize dp[0] = 0 and everything else to infinity; unreachable amounts stay infinite."
+  ],
+  "editorial": {
+    "approach": "Bottom-Up Dynamic Programming",
+    "timeComplexity": "O(amount × coins)",
+    "spaceComplexity": "O(amount)",
+    "explanation": "dp[x] = min over coins c ≤ x of dp[x - c] + 1, with dp[0] = 0. Fill the table from 1 to amount. If dp[amount] is still infinite, print -1."
+  }
+}

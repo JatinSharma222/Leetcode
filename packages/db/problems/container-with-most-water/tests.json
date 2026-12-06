@@ -1,0 +1,27 @@
+[
+  {
+    "input": "1 8 6 2 5 4 8 3 7",
+    "output": "49",
+    "sample": true
+  },
+  {
+    "input": "1 1",
+    "output": "1",
+    "sample": true
+  },
+  {
+    "input": "4 3 2 1 4",
+    "output": "16",
+    "sample": false
+  },
+  {
+    "input": "1 2 1",
+    "output": "2",
+    "sample": false
+  },
+  {
+    "input": "2 3 4 5 18 17 6",
+    "output": "17",
+    "sample": false
+  }
+]

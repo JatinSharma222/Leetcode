@@ -26,6 +26,13 @@ export interface TestCase {
   order: number;
 }
 
+export interface ProblemEditorial {
+  approach: string;
+  timeComplexity: string;
+  spaceComplexity: string;
+  explanation: string;
+}
+
 export interface Question {
   id: string;
   title: string;
@@ -36,6 +43,10 @@ export interface Question {
   timeLimitMs?: number;
   memoryLimitMb?: number;
   checker?: "exact" | "tokens" | "float";
+  /** Starter stubs keyed by language */
+  starterTemplates?: Partial<Record<string, string>> | null;
+  hints?: string[];
+  editorial?: ProblemEditorial | null;
   testCases?: TestCase[];
   _count?: {
     submissions: number;

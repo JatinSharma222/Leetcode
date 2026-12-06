@@ -1,0 +1,27 @@
+[
+  {
+    "input": "racecar",
+    "output": "true",
+    "sample": true
+  },
+  {
+    "input": "hello",
+    "output": "false",
+    "sample": true
+  },
+  {
+    "input": "a",
+    "output": "true",
+    "sample": false
+  },
+  {
+    "input": "abccba",
+    "output": "true",
+    "sample": false
+  },
+  {
+    "input": "abcdecba",
+    "output": "false",
+    "sample": false
+  }
+]

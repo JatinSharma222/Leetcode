@@ -1,0 +1,19 @@
+{
+  "title": "Palindrome Check",
+  "difficulty": "Easy",
+  "category": "Strings & Two Pointers",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "A palindrome reads the same backwards and forwards.",
+    "Compare characters from the outer boundaries moving towards the center.",
+    "If all opposite characters match until the pointers meet, the string is a palindrome."
+  ],
+  "editorial": {
+    "approach": "Two-Pointer Verification",
+    "timeComplexity": "O(N)",
+    "spaceComplexity": "O(1)",
+    "explanation": "Initialize pointers at the start and end of the string. Compare characters at both positions. If any mismatch occurs, immediately return false. If pointers cross without mismatch, return true."
+  }
+}

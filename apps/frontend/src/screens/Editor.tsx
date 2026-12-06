@@ -33,8 +33,7 @@ import { Markdown } from "@/components/ui/markdown";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Question, Submission, RunResultResponse } from "@/lib/types";
-import { getCodeTemplate } from "@/lib/codeTemplates";
-import { getProblemMetadata, hasProblemMetadata } from "@/lib/problemMeta";
+import { getStarterCode } from "@/lib/codeTemplates";
 import {
   ApiError,
   fetchAllQuestions,
@@ -197,7 +196,7 @@ export default function Editor() {
           } else {
             const draft = getDraft(id, nextLanguage);
             setLanguage(nextLanguage);
-            setCode(draft ?? getCodeTemplate(nextLanguage, id));
+            setCode(draft ?? getStarterCode(questionData, nextLanguage));
             setDraftStatus(draft ? "saved" : "idle");
           }
         }
@@ -280,14 +279,14 @@ export default function Editor() {
     setLanguage(nextLanguage);
 
     const draft = getDraft(question.id, nextLanguage);
-    setCode(draft ?? getCodeTemplate(nextLanguage, question.id));
+    setCode(draft ?? getStarterCode(question, nextLanguage));
     setDraftStatus(draft ? "saved" : "idle");
     clearEvaluationState();
   };
 
   const handleResetCode = () => {
     if (!question) return;
-    const template = getCodeTemplate(language, question.id);
+    const template = getStarterCode(question, language);
 
     if (code.trim() !== template.trim()) {
       const confirmed = window.confirm(
@@ -519,8 +518,9 @@ export default function Editor() {
   );
   const hasAttempted = pastSubmissions.length > 0;
   const difficulty = getDifficultyMeta(question?.difficulty);
-  const metadata = getProblemMetadata(question?.id);
-  const showEditorial = hasProblemMetadata(question?.id);
+  const hints = question?.hints ?? [];
+  const editorial = question?.editorial ?? null;
+  const showEditorial = editorial !== null;
   const sampleCases = question?.testCases?.filter((testCase) => testCase.isSample) ?? [];
 
   if (loading) {
@@ -739,7 +739,7 @@ export default function Editor() {
                 <tab.icon className="h-3.5 w-3.5" />
                 {tab.label}
                 {tab.id === "hints" ? (
-                  <span className="font-mono text-[10px] text-text-muted">{metadata.hints.length}</span>
+                  <span className="font-mono text-[10px] text-text-muted">{hints.length}</span>
                 ) : null}
                 {tab.id === "submissions" ? (
                   <span className="font-mono text-[10px] text-text-muted">
@@ -861,7 +861,7 @@ export default function Editor() {
                 </div>
 
                 <div className="space-y-2">
-                  {metadata.hints.slice(0, revealedHints).map((hint, index) => (
+                  {hints.slice(0, revealedHints).map((hint, index) => (
                     <div
                       key={index}
                       className="space-y-1 rounded-md border border-border-hairline bg-surface-base p-3.5"
@@ -874,7 +874,9 @@ export default function Editor() {
                   ))}
                 </div>
 
-                {revealedHints < metadata.hints.length ? (
+                {hints.length === 0 ? (
+                  <p className="text-xs text-text-muted">No hints for this problem yet.</p>
+                ) : revealedHints < hints.length ? (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -960,14 +962,14 @@ export default function Editor() {
               </div>
             ) : null}
 
-            {activeLeftTab === "editorial" && showEditorial ? (
+            {activeLeftTab === "editorial" && editorial ? (
               <div className="space-y-4">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
                     Approach
                   </p>
                   <h3 className="mt-1 font-display text-base font-semibold text-text-primary">
-                    {metadata.approach}
+                    {editorial.approach}
                   </h3>
                 </div>
 
@@ -977,7 +979,7 @@ export default function Editor() {
                       Time complexity
                     </span>
                     <p className="font-mono text-sm font-semibold text-status-accepted">
-                      {metadata.timeComplexity}
+                      {editorial.timeComplexity}
                     </p>
                   </div>
                   <div className="space-y-1 rounded-md border border-border-hairline bg-surface-base p-3">
@@ -985,7 +987,7 @@ export default function Editor() {
                       Space complexity
                     </span>
                     <p className="font-mono text-sm font-semibold text-tertiary">
-                      {metadata.spaceComplexity}
+                      {editorial.spaceComplexity}
                     </p>
                   </div>
                 </div>
@@ -995,7 +997,7 @@ export default function Editor() {
                     Explanation
                   </h4>
                   <p className="whitespace-pre-line text-xs leading-6 text-text-secondary">
-                    {metadata.explanation}
+                    {editorial.explanation}
                   </p>
                 </div>
               </div>

@@ -1,0 +1,37 @@
+[
+  {
+    "input": "()",
+    "output": "true",
+    "sample": true
+  },
+  {
+    "input": "()[]{}",
+    "output": "true",
+    "sample": true
+  },
+  {
+    "input": "(]",
+    "output": "false",
+    "sample": true
+  },
+  {
+    "input": "([)]",
+    "output": "false",
+    "sample": false
+  },
+  {
+    "input": "{[]}",
+    "output": "true",
+    "sample": false
+  },
+  {
+    "input": "(((((((((())))))))))",
+    "output": "true",
+    "sample": false
+  },
+  {
+    "input": "]",
+    "output": "false",
+    "sample": false
+  }
+]
