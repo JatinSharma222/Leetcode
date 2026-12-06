@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { prisma } from "@repo/db";
 import { createDedicatedRedisClient, getRedisClient } from "../lib/redis";
+import { listen } from "../lib/pubsub";
 
 export const getSubmissionById = async (req: Request, res: Response) => {
   try {
@@ -229,11 +230,48 @@ export const getSubmissionStats = async (req: Request, res: Response) => {
 };
 
 
+const STREAM_HEARTBEAT_MS = 15_000;
+const STREAM_MAX_LIFETIME_MS = 5 * 60_000;
+
+async function loadFinalizedEvent(id: string) {
+  const submission = await prisma.submission.findUnique({
+    where: { id },
+    include: { results: { orderBy: { createdAt: "asc" } } },
+  });
+  if (!submission || submission.status === "Processing") return null;
+  return {
+    type: "completed",
+    status: submission.status,
+    passedCount: submission.passedCount,
+    totalCount: submission.totalCount,
+    output: submission.output,
+    cases: submission.results.map((result) => ({
+      passed: result.passed,
+      timedOut: result.timedOut,
+    })),
+  };
+}
+
 /**
- * Server-Sent Events (SSE) endpoint providing live testcase-by-testcase
- * evaluation updates streamed to the frontend via Redis Pub/Sub.
+ * Server-Sent Events endpoint streaming live test-case progress for a
+ * submission. Subscribes before reading the database so a completion that
+ * lands in between is never missed.
  */
 export const streamSubmissionProgress = async (req: Request, res: Response) => {
+  let stopListening: (() => void) | null = null;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let lifetime: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    stopListening?.();
+    if (heartbeat) clearInterval(heartbeat);
+    if (lifetime) clearTimeout(lifetime);
+    if (!res.writableEnded) res.end();
+  };
+
   try {
     const userId = req.user?.userId;
     if (!userId) {
@@ -245,70 +283,53 @@ export const streamSubmissionProgress = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "Submission ID is required" });
     }
 
-    const submission = await prisma.submission.findUnique({
+    const owner = await prisma.submission.findUnique({
       where: { id },
-      include: {
-        results: true,
-      },
+      select: { userId: true },
     });
-
-    if (!submission) {
+    if (!owner) {
       return res.status(404).json({ message: "Submission not found" });
     }
-
-    if (submission.userId !== userId) {
+    if (owner.userId !== userId) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    // Set SSE headers
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders?.();
+    req.on("close", close);
 
-    // If already finalized, push the full final state and close.
-    if (submission.status !== "Processing") {
-      res.write(
-        `data: ${JSON.stringify({
-          type: "completed",
-          status: submission.status,
-          passedCount: submission.passedCount,
-          totalCount: submission.totalCount,
-          output: submission.output,
-          cases: submission.results.map((result) => ({
-            passed: result.passed,
-            timedOut: result.timedOut,
-          })),
-          submission,
-        })}\n\n`,
-      );
-      return res.end();
+    const send = (data: string) => {
+      if (!closed) res.write(`data: ${data}\n\n`);
+    };
+
+    stopListening = await listen(`submission_events:${id}`, (message) => {
+      send(message);
+      try {
+        if (JSON.parse(message).type === "completed") close();
+      } catch {}
+    });
+
+    // The worker may have finished before the subscription became active.
+    const finalized = await loadFinalizedEvent(id);
+    if (finalized) {
+      send(JSON.stringify(finalized));
+      return close();
     }
 
-    // Subscribe to live worker updates via Redis PubSub
-    const subscriber = await createDedicatedRedisClient();
-    const channel = `submission_events:${id}`;
-
-    await subscriber.subscribe(channel, (message) => {
-      res.write(`data: ${message}\n\n`);
-      try {
-        const parsed = JSON.parse(message);
-        if (parsed.type === "completed") {
-          subscriber.unsubscribe(channel).catch(() => { });
-          subscriber.disconnect().catch(() => { });
-          res.end();
-        }
-      } catch { }
-    });
-
-    req.on("close", () => {
-      subscriber.unsubscribe(channel).catch(() => { });
-      subscriber.disconnect().catch(() => { });
-    });
+    heartbeat = setInterval(() => {
+      if (!closed) res.write(": ping\n\n");
+    }, STREAM_HEARTBEAT_MS);
+    // Clients fall back to polling when the stream ends without a result.
+    lifetime = setTimeout(close, STREAM_MAX_LIFETIME_MS);
   } catch (err) {
     console.error("streamSubmissionProgress error:", err);
     if (!res.headersSent) {
       res.status(500).json({ message: "Internal server error" });
+    } else {
+      close();
     }
   }
 };
