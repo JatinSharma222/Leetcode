@@ -132,6 +132,7 @@ const result = await Bun.build({
   target: "browser",
   sourcemap: "linked",
   publicPath: "/",
+  env: "BUN_PUBLIC_*",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },

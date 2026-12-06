@@ -13,9 +13,19 @@ import { scopedStorageKey } from "./storage";
 const BOOKMARK_STORAGE_KEY = "ateliercode:bookmarks:v2";
 const LEGACY_BOOKMARK_STORAGE_KEY = "bookmarked_problems";
 
+function readPublicApiUrl(): string | undefined {
+  try {
+    // Bun replaces this expression with the literal value when bundling.
+    return process.env.BUN_PUBLIC_API_URL;
+  } catch {
+    // Not inlined: `process` does not exist in the browser.
+    return undefined;
+  }
+}
+
 export function getApiBaseUrl(): string {
-  // 1. Explicit override via build-time or runtime environment variable
-  const envUrl = (import.meta as any).env?.BUN_PUBLIC_API_URL;
+  // 1. Explicit override, inlined at bundle time from BUN_PUBLIC_API_URL
+  const envUrl = readPublicApiUrl();
   if (typeof envUrl === "string" && envUrl.trim().length > 0) {
     return envUrl.trim().replace(/\/+$/, "");
   }
