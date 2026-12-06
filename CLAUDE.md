@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Online judge (LeetCode-style) as a Bun + Turborepo monorepo: `apps/frontend` (React 19 + Monaco, branded "AtelierCode"), `apps/backend` (Express 5 REST API), `apps/worker` (judge that runs user code in Docker sandboxes), `packages/db` (Prisma 7 schema/client, imported as `@repo/db`). Postgres 16 and Redis 7 run via `docker-compose.yml`. A single root `.env` is shared by all apps (`packages/db/src/index.ts` loads it by path).
+Online judge (LeetCode-style) as a Bun + Turborepo monorepo: `apps/frontend` (React 19 + Monaco, branded "AtelierCode"), `apps/backend` (Express 5 REST API), `apps/worker` (judge that runs user code in Docker sandboxes), `packages/db` (Prisma 7 schema/client plus problem content, imported as `@repo/db`), `packages/shared` (`@repo/shared`: languages, zod request schemas, queue job contract). Postgres 16 and Redis 7 run via `docker-compose.yml`. A single root `.env` is shared by all apps (`packages/db/src/index.ts` loads it by path).
 
 ## Commands
 
@@ -13,37 +13,34 @@ bun install
 docker compose up -d                                  # Postgres + Redis
 (cd apps/worker/docker && bash build-images.sh)       # sandbox images: leetcode-sandbox-{cpp,python,javascript}
 bun run db:migrate                                    # prisma migrate dev
-bun run db:seed                                       # upserts problems, replaces their test cases
+bun run db:seed                                       # sync packages/db/problems/* into the DB
 bun run db:generate                                   # regenerate Prisma client into packages/db/generated/prisma
+bun run problems:verify [id ...]                      # run reference solutions + starter stubs in the sandbox
 
 bun run dev                                           # all apps (turbo, runs db:generate first)
 bun run dev:backend | dev:worker | dev:frontend       # one app
 bun run build
 ```
 
-- Frontend: `bun run dev` in `apps/frontend` serves the **built** `dist/` via Express on :3000, so run `bun run build` there to see UI changes. Backend is on :3001.
-- Tests use `bun:test` and only exist in the backend:
-  - `cd apps/backend && NODE_ENV=test bun test` — all tests
-  - `cd apps/backend && NODE_ENV=test bun test src/middleware/rate-limiter.test.ts` — single file; add `-t "<name>"` for a single test
-  - `bun.test.ts` is an integration test: it needs a live Postgres/Redis and seeded data (expects question `sum-two-numbers`). `NODE_ENV=test` stops `index.ts` from calling `listen` itself.
+- Frontend: `bun run dev` is Bun's dev server with HMR on :3000; production serves the built `dist/` via `bun run start:frontend` (`src/server.ts`). Backend is on :3001.
+- Tests use `bun:test`:
+  - `cd apps/worker && bun test` — unit tests for verdicts, checkers, and the `time` stats parser (no Docker needed)
+  - `cd apps/backend && NODE_ENV=test bun test` — needs live Postgres/Redis and seeded data (`bun.test.ts` uses question `two-sum`); `NODE_ENV=test` stops `index.ts` from calling `listen`
+  - single file: `bun test <path>`; single test: add `-t "<name>"`
 - No lint config is set up despite the root `lint` script.
 
 ## Architecture
 
-**Request flow (backend ↔ worker via Redis lists):**
-- **Run** (`POST /submission/run`): backend `LPUSH`es to `run_requests`, then blocks with `BRPOP` on `run_results:<runId>` until the worker replies (worker sets 60s expiry on that key). Nothing is persisted.
-- **Submit** (`POST /submission/submit`): backend creates a `Submission` row with status `Processing` and `LPUSH`es to `problems`. The worker runs all test cases, writes `SubmissionResult` rows and the final verdict, and publishes progress on the pub/sub channel `submission_events:<submissionId>`. The backend relays that channel to the client as SSE (`streamSubmissionProgress` in `submission-controller.ts`).
-- The worker `BRPOP`s both queues (`run_requests` before `problems`) with `WORKER_CONCURRENCY` (default 2) concurrent jobs, using separate Redis clients for blocking pops and for pushes/publishes. When changing a job or result payload, update both `apps/backend/src/controllers/submission-controller.ts` and `apps/worker/index.ts`, and the frontend types in `apps/frontend/src/lib/types.ts`.
+**Queue (`packages/shared/src/jobs.ts` is the contract):** runs and submissions share one FIFO Redis list `judge:jobs` as zod-validated `{ type: "run" | "submission", ... }` jobs. The worker claims with `BLMOVE` into `judge:jobs:processing`, holds a renewable lease key while running, then `LREM`s it. A sweeper (`apps/worker/src/queue.ts`) requeues jobs whose lease lapsed (worker died) up to `MAX_SUBMISSION_ATTEMPTS`, then marks them `InternalError`; submissions stuck in `Processing` for 30 min are failed too.
+- **Run** (`POST /submission/run`): backend listens on pub/sub `run_results:<runId>` *before* enqueueing and holds the HTTP request until the result or `RUN_RESULT_TIMEOUT_MS`. Nothing is persisted; stale run jobs are skipped by the worker.
+- **Submit** (`POST /submission/submit`): backend creates a `Processing` row and enqueues. The worker writes `SubmissionResult` rows and the verdict, publishing progress on `submission_events:<id>`; every terminal path publishes a `completed` event. The backend relays it as SSE (`streamSubmissionProgress`), subscribing before reading DB state so a finish in between is not missed.
+- Backend pub/sub goes through one shared subscriber (`apps/backend/src/lib/pubsub.ts`). Never `unsubscribe()`/`disconnect()` a node-redis client inside its own message callback: on Bun this spins the event loop forever and freezes the API.
 
-**Worker sandboxing (`apps/worker/index.ts`, all in one file):**
-- Per submission: write source to a host temp dir, compile once (C++ via a throwaway `docker run`), then start **one** long-lived locked-down container (`--network=none --memory 128m --cpus 0.5 --pids-limit 64 --read-only --security-opt=no-new-privileges`, source/binary bind-mounted read-only) and `docker exec -i` each test case with stdin input. Python/JS get a syntax check inside that container to produce `CompileError`.
-- On timeout (5s TLE) or exit 137 the container is removed, since killing `docker exec` does not kill the process inside it. Submission evaluation stops at the first TLE, MLE, or runtime error.
-- Output is compared after `normalize()` (CRLF → LF, trailing whitespace trimmed per line, then whole string trimmed).
-- At startup the worker exits unless Docker is running and the sandbox images exist. It falls back to `sandbox-*` image names if `leetcode-sandbox-*` are missing.
+**Worker (`apps/worker/src`):** `sandbox.ts` compiles C++ once (compiler runs as the worker uid with a tmpfs `/tmp`), then starts one locked-down container per job (`--network=none`, memory = question limit with no swap, `--cpus 0.5`, `--pids-limit 64`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`) and `docker exec`s each test under BusyBox `time`, whose stats line on stderr gives in-sandbox runtime and peak memory (`parseTimeStats`). Timed-out/OOM containers are removed because killing `docker exec` does not kill the process inside. `judge.ts` holds the pure verdict logic: TLE > MLE > RuntimeError > WrongAnswer; evaluation stops at the first TLE/MLE/runtime error.
 
-**Problems are stdin/stdout programs.** There is no function-signature harness: user code reads raw stdin and prints the answer. `Question.starterTemplates` (JSON, keyed by `cpp`/`python`/`javascript`) holds full runnable programs, and problems are defined in `packages/db/prisma/seed.ts`. Supported languages are only `cpp`, `python`, `javascript`. Adding one means changing the Dockerfile, `build-images.sh`, the worker's language maps and exec commands, and the backend's language validation.
+**Problems:** each lives in `packages/db/problems/<id>/` (`problem.json` with limits/checker/hints/editorial, `statement.md`, `tests.json`, `starter/`, `solution/`), loaded by `@repo/db/problems`. Programs are stdin/stdout; starter stubs contain the I/O code and a `TODO` function. Reference solutions are never stored in the DB or served. Time limits are scaled per language (`TIME_MULTIPLIER` in `apps/worker/src/config.ts`); checkers are `exact`, `tokens`, `float`. The seed only replaces a problem's test cases when they changed, since deleting them cascades to past `SubmissionResult`s. After adding or editing a problem, run `problems:verify`. Supported languages are `cpp`, `python`, `javascript`; adding one touches `@repo/shared` languages, a Dockerfile + `build-images.sh`, and the worker's image/extension maps and exec commands.
 
-**Statuses:** `SubmissionStatus` includes the legacy values `Success` and `Failure`. Queries and UI treat `Success` as `Accepted` and `Failure` as `RuntimeError` (see `getSubmissions` and `apps/frontend/src/lib/ui.ts`). Keep that mapping when adding filters or stats.
+**Statuses:** `Processing`, `Accepted`, `WrongAnswer`, `TLE`, `MLE`, `CompileError`, `RuntimeError`, and `InternalError` (judge/system faults, not the user's code).
 
 **Backend:** routes are mounted at `/auth`, `/submission`, `/questions` (`src/routes/index.ts`), plus `/health`. Auth is a JWT in an HttpOnly `token` cookie, with a `Authorization: Bearer` fallback (`src/middleware/auth.ts`). The submission rate limiter (`src/middleware/rate-limiter.ts`) is backed by Redis and falls back to an in-memory store; it keys on the user ID when signed in and on `req.ip` otherwise, so `TRUST_PROXY` matters behind Nginx. CORS allows any localhost origin plus `CORS_ORIGIN`.
 
