@@ -11,6 +11,7 @@
     "dev:backend": "turbo run dev --filter=backend",
     "dev:worker": "turbo run dev --filter=worker",
     "dev:frontend": "turbo run dev --filter=frontend",
+    "start:frontend": "bun run --cwd apps/frontend start",
     "lint": "turbo run lint",
     "db:generate": "turbo run db:generate",
     "db:migrate": "bun run --cwd packages/db db:migrate",

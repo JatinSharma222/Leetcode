@@ -1,19 +1,20 @@
-import express from "express";
-import path from "node:path";
+/**
+ * Development server: bundles index.html on the fly with hot module reloading.
+ * Production serves the prebuilt dist/ via src/server.ts (`bun run start`).
+ */
+import { serve } from "bun";
+import index from "./index.html";
 
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-const distDir = path.join(__dirname, "../dist");
-
-// Serve static assets from build output directory
-app.use(express.static(distDir));
-
-// Fallback handler for SPA client routing
-app.use((_req, res) => {
-  res.sendFile(path.join(distDir, "index.html"));
+const server = serve({
+  port: Number(process.env.PORT) || 3000,
+  routes: {
+    // SPA: every path renders the app; react-router handles routing
+    "/*": index,
+  },
+  development: {
+    hmr: true,
+    console: true,
+  },
 });
 
-app.listen(PORT, () => {
-  console.log(`Frontend Express server running at http://localhost:${PORT}`);
-});
+console.log(`Frontend dev server running at ${server.url}`);
