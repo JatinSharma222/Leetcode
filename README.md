@@ -1,4 +1,4 @@
-# AtelierCode — Distributed Online Judge
+# Distributed Online Judge
 
 A LeetCode-style platform for solving coding problems in the browser. You write code in a full editor, run it against sample cases, and submit it to be judged against every hidden test. Verdicts stream back live while the tests run.
 
