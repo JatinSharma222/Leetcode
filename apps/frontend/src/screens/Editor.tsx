@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   AlertCircle,
@@ -96,6 +96,8 @@ export default function Editor() {
   const [customInputs, setCustomInputs] = useState<string[]>([]);
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
   const [latestAction, setLatestAction] = useState<"run" | "submit" | null>(null);
+  /** Which pane is visible on narrow screens, where the panes stack */
+  const [mobilePane, setMobilePane] = useState<"problem" | "code">("problem");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [liveProgress, setLiveProgress] = useState<LiveEvaluationProgress | null>(null);
@@ -310,6 +312,7 @@ export default function Editor() {
     persistDraft(code, language);
     setIsRunning(true);
     setLatestAction("run");
+    setMobilePane("code");
     setRunResult(null);
     setRunError(null);
     setIsConsoleOpen(true);
@@ -342,6 +345,7 @@ export default function Editor() {
 
     setIsSubmitting(true);
     setLatestAction("submit");
+    setMobilePane("code");
     setLiveProgress(null);
     setSubmissionResult(null);
     setSubmitError(null);
@@ -583,7 +587,7 @@ export default function Editor() {
 
           <div className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
 
-          <div className="flex items-center">
+          <div className="hidden items-center sm:flex">
             {[
               { target: prevQuestion, label: "Previous", Icon: ChevronUp },
               { target: nextQuestion, label: "Next", Icon: ChevronDown },
@@ -606,7 +610,7 @@ export default function Editor() {
             )}
           </div>
 
-          <h1 className="ml-1 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">
+          <h1 className="ml-1 hidden truncate text-[15px] font-semibold tracking-[-0.01em] text-ink sm:block">
             {question.title}
           </h1>
           {isSolved ? (
@@ -624,7 +628,7 @@ export default function Editor() {
             onChange={(event) => handleLanguageChange(event.target.value)}
             disabled={isSubmitting || isRunning}
             aria-label="Language"
-            className="h-9 w-[132px] rounded-full text-[13px]"
+            className="h-9 w-[112px] rounded-full text-[13px] sm:w-[132px]"
           >
             {LANGUAGES.map((item) => (
               <option key={item.value} value={item.value}>
@@ -639,7 +643,7 @@ export default function Editor() {
             title={`Run sample tests (${modifier}')`}
           >
             {isRunning ? <Spinner /> : <Play className="fill-current" />}
-            Run
+            <span className="hidden sm:inline">Run</span>
           </Button>
 
           <Button
@@ -649,7 +653,7 @@ export default function Editor() {
             title={`Submit (${modifier}↵)`}
           >
             {isSubmitting ? <Spinner light /> : <ArrowUp />}
-            Submit
+            <span className="hidden sm:inline">Submit</span>
           </Button>
         </div>
       </header>
@@ -664,10 +668,31 @@ export default function Editor() {
         </div>
       ) : null}
 
+      <div role="tablist" aria-label="Workspace" className="flex shrink-0 rounded-full bg-fill p-1 md:hidden">
+        {(["problem", "code"] as const).map((pane) => (
+          <button
+            key={pane}
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === pane}
+            onClick={() => setMobilePane(pane)}
+            className={cn(
+              "flex-1 rounded-full py-1.5 text-[13px] font-medium transition-all",
+              mobilePane === pane ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]" : "text-ink-secondary",
+            )}
+          >
+            {pane === "problem" ? "Problem" : "Code"}
+          </button>
+        ))}
+      </div>
+
       <div ref={workspaceRef} className="relative flex min-h-0 flex-1">
         <section
-          style={{ width: `${leftPanePercent}%` }}
-          className="glass flex min-w-[320px] shrink-0 flex-col overflow-hidden rounded-2xl"
+          style={{ "--left-pane": `${leftPanePercent}%` } as CSSProperties}
+          className={cn(
+            "glass w-full flex-col overflow-hidden rounded-2xl md:flex md:w-[var(--left-pane)] md:min-w-[320px] md:shrink-0",
+            mobilePane === "problem" ? "flex" : "hidden",
+          )}
           aria-label="Problem details"
         >
           <div className="shrink-0 px-4 pb-2 pt-4">
@@ -680,7 +705,7 @@ export default function Editor() {
                   aria-selected={activeLeftTab === tab.id}
                   onClick={() => setActiveLeftTab(tab.id)}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-all duration-200",
+                    "flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-medium transition-all duration-200 sm:gap-1.5 sm:px-3 sm:text-[13px]",
                     activeLeftTab === tab.id
                       ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]"
                       : "text-ink-secondary hover:text-ink",
@@ -889,7 +914,7 @@ export default function Editor() {
             event.preventDefault();
             setIsDraggingH(true);
           }}
-          className="group flex w-3 shrink-0 cursor-col-resize items-center justify-center"
+          className="group hidden w-3 shrink-0 cursor-col-resize items-center justify-center md:flex"
         >
           <div
             className={cn(
@@ -901,7 +926,7 @@ export default function Editor() {
 
         <section
           ref={rightPaneRef}
-          className="flex min-w-0 flex-1 flex-col"
+          className={cn("min-w-0 flex-1 flex-col md:flex", mobilePane === "code" ? "flex" : "hidden")}
           aria-label="Code editor"
         >
           <div className="min-h-0 flex-1">

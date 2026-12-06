@@ -290,7 +290,7 @@ export default function Dashboard() {
           <Card className="overflow-hidden">
             <div className="border-b border-hairline p-3">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted" />
                 <Input
                   ref={searchInputRef}
                   type="search"
@@ -367,15 +367,18 @@ export default function Dashboard() {
                             {question.title}
                           </span>
                           <span className="mt-0.5 block truncate text-[13px] text-ink-muted">
+                            <span className={cn("font-medium sm:hidden", difficulty.textClass)}>
+                              {difficulty.label} ·{" "}
+                            </span>
                             {question.category ?? "General"}
                           </span>
                         </span>
 
-                        <span className={cn("w-16 shrink-0 text-right text-[13px] font-medium", difficulty.textClass)}>
+                        <span className={cn("hidden w-16 shrink-0 text-right text-[13px] font-medium sm:block", difficulty.textClass)}>
                           {difficulty.label}
                         </span>
 
-                        <span className="w-9 shrink-0" aria-hidden="true" />
+                        <span className="hidden w-9 shrink-0 sm:block" aria-hidden="true" />
                         <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted/60 transition-transform group-hover:translate-x-0.5" />
                       </Link>
 
@@ -385,7 +388,7 @@ export default function Dashboard() {
                         aria-label={isBookmarked ? `Remove bookmark from ${question.title}` : `Bookmark ${question.title}`}
                         aria-pressed={isBookmarked}
                         className={cn(
-                          "absolute right-12 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full transition-all hover:bg-fill focus-visible:opacity-100",
+                          "absolute right-12 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full transition-all hover:bg-fill focus-visible:opacity-100 sm:flex",
                           isBookmarked ? "text-[#D4A64A]" : "text-ink-muted opacity-0 group-hover:opacity-100",
                         )}
                       >

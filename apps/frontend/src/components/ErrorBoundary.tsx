@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -23,32 +23,30 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   override render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface-base px-4 text-center font-sans">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-status-error/30 bg-status-error/10">
-            <AlertTriangle className="h-5 w-5 text-status-error" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="font-display text-lg font-semibold text-text-primary">
-              Something went wrong
-            </h1>
-            <p className="max-w-sm text-sm text-text-muted">
-              The page hit an unexpected error. Reload to try again.
+        <div className="flex min-h-dvh items-center justify-center px-4">
+          <div className="glass w-full max-w-md rounded-[28px] p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10">
+              <AlertCircle className="h-6 w-6 text-danger" />
+            </div>
+            <h1 className="mt-5 text-[22px] font-semibold tracking-[-0.02em] text-ink">Something went wrong</h1>
+            <p className="mt-2 text-[15px] text-ink-secondary">
+              The page hit an unexpected error. Reloading usually fixes it.
             </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-md bg-primary-container px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-wine-deep"
-            >
-              Reload page
-            </button>
-            <a
-              href="/"
-              className="rounded-md border border-border-hairline px-3 py-1.5 text-xs font-medium text-text-primary hover:bg-surface-hover"
-            >
-              Go to problems
-            </a>
+            <div className="mt-6 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="h-10 rounded-full bg-navy px-5 text-sm font-medium text-white transition-colors hover:bg-navy-hover"
+              >
+                Reload
+              </button>
+              <a
+                href="/"
+                className="flex h-10 items-center rounded-full bg-white/70 px-5 text-sm font-medium text-ink ring-1 ring-hairline transition-colors hover:bg-white/90"
+              >
+                Go to problems
+              </a>
+            </div>
           </div>
         </div>
       );
