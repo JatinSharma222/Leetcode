@@ -2,6 +2,26 @@ import type { Monaco } from "@monaco-editor/react";
 
 export const EDITOR_THEME = "california-light";
 
+/**
+ * Monaco cancels in-flight async work (folding, sticky scroll, highlights) on layout changes such
+ * as leaving fullscreen, and some of those promises reject with a `Canceled` error nobody awaits.
+ * They are expected and harmless, so keep them out of the console and the dev error overlay.
+ */
+if (typeof window !== "undefined") {
+  // Capture phase runs before Bun's dev overlay listener (which ignores preventDefault).
+  window.addEventListener(
+    "unhandledrejection",
+    (event) => {
+      const reason = event.reason as { name?: string; message?: string } | undefined;
+      if (reason?.name === "Canceled" && reason.message === "Canceled") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    { capture: true },
+  );
+}
+
 /** Monospace stack shared by every Monaco instance. */
 export const EDITOR_FONT_FAMILY = "'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace";
 
