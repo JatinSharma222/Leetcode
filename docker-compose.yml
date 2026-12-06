@@ -5,7 +5,7 @@ services:
     container_name: leetcode-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: leetcode
       POSTGRES_PASSWORD: leetcode
@@ -24,7 +24,7 @@ services:
     container_name: leetcode-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - leetcode-redis-data:/data
     healthcheck:
