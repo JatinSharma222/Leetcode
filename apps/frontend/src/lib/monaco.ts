@@ -54,6 +54,11 @@ export function defineEditorTheme(monaco: Monaco) {
       "scrollbarSlider.hoverBackground": "#24395B33",
       "scrollbarSlider.activeBackground": "#24395B47",
       "minimap.background": "#FFFFFF00",
+      // Sticky scroll would inherit the transparent editor background and draw over the code.
+      "editorStickyScroll.background": "#FCFBF8",
+      "editorStickyScrollHover.background": "#F1F4F8",
+      "editorStickyScroll.shadow": "#24395B1F",
+      "editorStickyScrollGutter.background": "#FCFBF8",
       "editorWidget.background": "#FFFFFFF2",
       "editorWidget.border": "#24395B1F",
       "editorSuggestWidget.background": "#FFFFFFF5",

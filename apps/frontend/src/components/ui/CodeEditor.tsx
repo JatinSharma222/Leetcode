@@ -20,6 +20,28 @@ const FILE_NAME_MAP: Record<string, string> = {
   javascript: "solution.js",
 };
 
+type EditorInstance = Parameters<OnMount>[0];
+
+/** Matches the `main` entry point of the C++, Python and JavaScript starters. */
+const MAIN_DEFINITION = /^\s*(?:int\s+main|def\s+main|function\s+main)\s*\(/;
+
+/**
+ * Collapse the starter's I/O `main` so only the function to implement is in view.
+ * Deferred a tick so the model holds the latest value before folding regions are computed.
+ */
+function foldMain(editor: EditorInstance) {
+  setTimeout(() => {
+    const model = editor.getModel();
+    if (!model) return;
+    for (let line = 1; line <= model.getLineCount(); line++) {
+      if (MAIN_DEFINITION.test(model.getLineContent(line))) {
+        editor.trigger("fold-main", "editor.fold", { selectionLines: [line - 1], levels: 1 });
+        return;
+      }
+    }
+  }, 0);
+}
+
 export default function CodeEditor({
   code,
   onChange,
@@ -33,6 +55,7 @@ export default function CodeEditor({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [minimapEnabled, setMinimapEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<EditorInstance | null>(null);
   const onRunRef = useRef(onRun);
   const onSubmitRef = useRef(onSubmit);
 
@@ -42,6 +65,8 @@ export default function CodeEditor({
   const handleEditorMount: OnMount = (editor, monaco) => {
     defineEditorTheme(monaco);
     monaco.editor.setTheme(EDITOR_THEME);
+    editorRef.current = editor;
+    foldMain(editor);
 
     editor.onKeyDown((event) => {
       if (!(event.metaKey || event.ctrlKey)) return;
@@ -58,6 +83,16 @@ export default function CodeEditor({
     });
 
     editor.focus();
+  };
+
+  // Switching language loads a different starter; collapse its main too.
+  useEffect(() => {
+    if (editorRef.current) foldMain(editorRef.current);
+  }, [language]);
+
+  const handleReset = () => {
+    onReset?.();
+    if (editorRef.current) foldMain(editorRef.current);
   };
 
   useEffect(() => {
@@ -122,7 +157,7 @@ export default function CodeEditor({
             {onReset ? (
               <button
                 type="button"
-                onClick={onReset}
+                onClick={handleReset}
                 aria-label="Reset to starter code"
                 title="Reset to starter code"
                 className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-fill hover:text-ink"
