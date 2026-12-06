@@ -127,3 +127,31 @@ export function getModifierKey(): string {
   if (typeof navigator === "undefined") return "Ctrl+";
   return /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
 }
+
+/** Formats a kilobyte count as "8.8 MB" or "512 KB". */
+export function formatMemory(kb: number | null | undefined): string | null {
+  if (kb == null || !Number.isFinite(kb)) return null;
+  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`;
+}
+
+/** Formats a millisecond runtime; sandbox timing has 10 ms resolution. */
+export function formatRuntime(ms: number | null | undefined): string | null {
+  if (ms == null || !Number.isFinite(ms)) return null;
+  return ms < 10 ? "< 10 ms" : `${Math.round(ms)} ms`;
+}
+
+/** Text color class for a status tone. */
+export function toneTextClass(tone: StatusTone): string {
+  switch (tone) {
+    case "success":
+      return "text-success";
+    case "danger":
+      return "text-danger";
+    case "warning":
+      return "text-warning";
+    case "info":
+      return "text-ocean-ink";
+    default:
+      return "text-ink-secondary";
+  }
+}

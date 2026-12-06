@@ -1,34 +1,18 @@
-import { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Copy,
-  Plus,
-  RotateCcw,
-  Terminal,
-  Trash2,
-  XCircle,
-} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronUp, Copy, Plus, RotateCcw, X } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import type {
-  RunResultResponse,
-  SubmissionCaseResult,
-  SubmissionStatus,
-  TestCase,
-} from "@/lib/types";
-import { getStatusMeta } from "@/lib/ui";
+import type { RunResultResponse, SubmissionCaseResult, SubmissionStatus, TestCase } from "@/lib/types";
+import { formatMemory, formatRuntime, getStatusMeta, toneTextClass } from "@/lib/ui";
+import { cn } from "@/lib/utils";
 
 export interface SubmissionResultView {
   status: SubmissionStatus;
   output?: string | null;
+  error?: string | null;
   passedCount?: number;
   totalCount?: number;
+  timeMs?: number | null;
+  memoryKb?: number | null;
   cases?: SubmissionCaseResult[];
 }
 
@@ -41,6 +25,8 @@ export interface LiveEvaluationProgress {
 
 interface ConsolePanelProps {
   testCases?: TestCase[];
+  /** Which action's result the Result tab shows */
+  latestAction?: "run" | "submit" | null;
   isRunning?: boolean;
   runResult?: RunResultResponse | null;
   isSubmitting?: boolean;
@@ -51,17 +37,147 @@ interface ConsolePanelProps {
   onCustomInputsChange?: (inputs: string[]) => void;
   isOpen: boolean;
   onToggleOpen: () => void;
+  shortcutHint?: string;
 }
 
 const MAX_CUSTOM_CASES = 10;
 
-function VerdictBadge({ status }: { status: SubmissionStatus | string }) {
+const BLOCK = "max-h-44 overflow-auto whitespace-pre-wrap rounded-xl bg-white/65 p-3 font-mono text-[13px] leading-5 text-ink ring-1 ring-hairline";
+
+function useCopy() {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 1500);
+  };
+  return { copied, copy };
+}
+
+function Block({
+  label,
+  value,
+  tone = "default",
+  copyId,
+  copy,
+}: {
+  label: ReactNode;
+  value: string;
+  tone?: "default" | "danger";
+  copyId: string;
+  copy: ReturnType<typeof useCopy>;
+}) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <div className="flex items-center justify-between text-xs text-ink-muted">
+        <span className="font-medium">{label}</span>
+        <button
+          type="button"
+          onClick={() => copy.copy(value, copyId)}
+          className="flex items-center gap-1 rounded-full px-2 py-0.5 transition-colors hover:bg-fill hover:text-ink"
+          aria-label="Copy"
+        >
+          {copy.copied === copyId ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
+        </button>
+      </div>
+      <pre className={cn(BLOCK, tone === "danger" && "bg-danger/[0.06] text-danger ring-danger/20")}>
+        {value || <span className="text-ink-muted">(empty)</span>}
+      </pre>
+    </div>
+  );
+}
+
+function Verdict({
+  status,
+  subtitle,
+  timeMs,
+  memoryKb,
+}: {
+  status: SubmissionStatus | string;
+  subtitle?: string;
+  timeMs?: number | null;
+  memoryKb?: number | null;
+}) {
   const meta = getStatusMeta(status);
-  return <Badge variant={meta.tone}>{meta.label}</Badge>;
+  const runtime = formatRuntime(timeMs);
+  const memory = formatMemory(memoryKb);
+
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className={cn("text-[22px] font-semibold tracking-[-0.02em]", toneTextClass(meta.tone))}>{meta.label}</p>
+        {subtitle ? <p className="mt-0.5 text-[13px] text-ink-muted">{subtitle}</p> : null}
+      </div>
+      {runtime || memory ? (
+        <div className="flex gap-2">
+          {runtime ? <Metric label="Runtime" value={runtime} /> : null}
+          {memory ? <Metric label="Memory" value={memory} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-white/65 px-3 py-1.5 ring-1 ring-hairline">
+      <p className="text-[11px] text-ink-muted">{label}</p>
+      <p className="text-sm font-semibold tabular-nums text-ink">{value}</p>
+    </div>
+  );
+}
+
+function Pending({ label, progress }: { label: string; progress?: number }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-4 py-8" role="status">
+      <div className="flex items-center gap-2.5 text-sm text-ink-secondary">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-ocean border-t-transparent" />
+        {label}
+      </div>
+      {progress !== undefined ? (
+        <div className="h-1.5 w-64 overflow-hidden rounded-full bg-fill-strong">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-aqua to-ocean transition-[width] duration-300"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CasePill({
+  active,
+  onClick,
+  passed,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  passed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition-colors",
+        active ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]" : "text-ink-secondary hover:bg-fill",
+      )}
+    >
+      {passed !== undefined ? (
+        <span className={cn("h-1.5 w-1.5 rounded-full", passed ? "bg-success" : "bg-danger")} />
+      ) : null}
+      {children}
+    </button>
+  );
 }
 
 export default function ConsolePanel({
   testCases = [],
+  latestAction = null,
   isRunning = false,
   runResult = null,
   isSubmitting = false,
@@ -72,555 +188,323 @@ export default function ConsolePanel({
   onCustomInputsChange,
   isOpen,
   onToggleOpen,
+  shortcutHint,
 }: ConsolePanelProps) {
-  const [activeTab, setActiveTab] = useState<"testcase" | "runResult" | "subResult">("testcase");
+  const [activeTab, setActiveTab] = useState<"testcase" | "result">("testcase");
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
   const [selectedRunCaseIdx, setSelectedRunCaseIdx] = useState(0);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const copy = useCopy();
 
   useEffect(() => {
-    if (isRunning || runResult) setActiveTab("runResult");
-  }, [isRunning, runResult]);
+    if (isRunning || isSubmitting || runResult || submissionResult) setActiveTab("result");
+  }, [isRunning, isSubmitting, runResult, submissionResult]);
 
   useEffect(() => {
-    if (isSubmitting || submissionResult) setActiveTab("subResult");
-  }, [isSubmitting, submissionResult]);
-
-  useEffect(() => {
-    if (runResult?.cases && runResult.cases.length > 0) {
-      const firstFailIdx = runResult.cases.findIndex((item) => !item.passed);
-      setSelectedRunCaseIdx(firstFailIdx >= 0 ? firstFailIdx : 0);
-    } else {
-      setSelectedRunCaseIdx(0);
-    }
+    const firstFail = runResult?.cases?.findIndex((item) => !item.passed) ?? -1;
+    setSelectedRunCaseIdx(firstFail >= 0 ? firstFail : 0);
   }, [runResult]);
 
   const sampleInputs = testCases.map((testCase) => testCase.input);
-  const effectiveInputs = customInputs.length > 0 ? customInputs : sampleInputs;
+  const inputs = customInputs.length > 0 ? customInputs : sampleInputs;
 
+  const updateInputs = (next: string[]) => onCustomInputsChange?.(next);
   const handleInputChange = (index: number, value: string) => {
-    const updated = [...(customInputs.length > 0 ? customInputs : sampleInputs)];
-    updated[index] = value;
-    onCustomInputsChange?.(updated);
+    const next = [...inputs];
+    next[index] = value;
+    updateInputs(next);
   };
-
   const handleAddCase = () => {
-    if (effectiveInputs.length >= MAX_CUSTOM_CASES) return;
-    const base = customInputs.length > 0 ? customInputs : sampleInputs;
-    const updated = [...base, ""];
-    onCustomInputsChange?.(updated);
-    setSelectedCaseIdx(updated.length - 1);
+    if (inputs.length >= MAX_CUSTOM_CASES) return;
+    updateInputs([...inputs, ""]);
+    setSelectedCaseIdx(inputs.length);
   };
-
   const handleRemoveCase = (index: number) => {
-    const base = customInputs.length > 0 ? customInputs : sampleInputs;
-    if (base.length <= 1) return;
-    const updated = base.filter((_, itemIndex) => itemIndex !== index);
-    onCustomInputsChange?.(updated);
-    if (selectedCaseIdx >= updated.length) {
-      setSelectedCaseIdx(updated.length - 1);
-    }
+    if (inputs.length <= 1) return;
+    const next = inputs.filter((_, i) => i !== index);
+    updateInputs(next);
+    setSelectedCaseIdx(Math.min(selectedCaseIdx, next.length - 1));
   };
+  const isCustomized = customInputs.length > 0 && customInputs.join("\u0000") !== sampleInputs.join("\u0000");
 
-  const handleResetInputs = () => {
-    onCustomInputsChange?.(sampleInputs);
-    setSelectedCaseIdx(0);
-  };
-
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(id);
-    setTimeout(() => setCopiedField(null), 1500);
-  };
-
-  const isRunAccepted = runResult?.status === "Accepted";
-  const runPassedCount =
-    runResult?.cases?.filter((item) => item.passed).length ??
-    (isRunAccepted ? (runResult?.cases?.length ?? 0) : 0);
-  const runTotalCount = runResult?.cases?.length ?? 0;
-
-  const isAccepted =
-    submissionResult?.status === "Accepted";
-  const passedTests = submissionResult?.passedCount ?? 0;
-  const totalTests = submissionResult?.totalCount ?? 0;
-  const caseResults = submissionResult?.cases ?? [];
-  const progressPercent =
-    liveProgress?.phase === "testcase" && liveProgress.total
-      ? Math.min(100, Math.round(((liveProgress.current ?? 0) / liveProgress.total) * 100))
-      : 0;
-
-  const tabs = [
-    { id: "testcase" as const, label: "Test cases" },
-    { id: "runResult" as const, label: "Run result" },
-    { id: "subResult" as const, label: "Submit result" },
-  ];
+  const resultTone = (() => {
+    const status = latestAction === "submit" ? submissionResult?.status : runResult?.status;
+    if (!status) return null;
+    return status === "Accepted" ? "bg-success" : "bg-danger";
+  })();
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-border-hairline bg-surface-elevated">
-      <div className="flex h-10 shrink-0 select-none items-center justify-between border-b border-border-hairline bg-surface-base px-2">
-        <div role="tablist" aria-label="Console panels" className="flex h-full items-center gap-0.5">
-          {tabs.map((tab) => (
+    <div className="glass flex h-full flex-col overflow-hidden rounded-2xl">
+      <div className="flex h-12 shrink-0 select-none items-center justify-between px-3">
+        <div role="tablist" aria-label="Console" className="flex rounded-full bg-fill p-1">
+          {(
+            [
+              { id: "testcase", label: "Test cases" },
+              { id: "result", label: "Result" },
+            ] as const
+          ).map((tab) => (
             <button
               key={tab.id}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative flex h-full items-center gap-1.5 px-3 text-xs transition-colors ${
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (!isOpen) onToggleOpen();
+              }}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[13px] font-medium transition-all duration-200",
                 activeTab === tab.id
-                  ? "font-medium text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
+                  ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]"
+                  : "text-ink-secondary hover:text-ink",
+              )}
             >
-              {tab.id === "runResult" ? <Terminal className="h-3.5 w-3.5" /> : null}
-              {tab.id === "subResult" ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
               {tab.label}
-              {tab.id === "runResult" && runResult ? (
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isRunAccepted ? "bg-status-accepted" : "bg-status-error"
-                  }`}
-                />
-              ) : null}
-              {tab.id === "subResult" && submissionResult ? (
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isAccepted ? "bg-status-accepted" : "bg-status-error"
-                  }`}
-                />
-              ) : null}
-              {activeTab === tab.id ? (
-                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-primary-container" />
-              ) : null}
+              {tab.id === "result" && resultTone ? <span className={cn("h-1.5 w-1.5 rounded-full", resultTone)} /> : null}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="hidden font-mono text-[10px] uppercase tracking-wide text-text-muted sm:inline">
-            Console
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleOpen}
-            aria-label={isOpen ? "Collapse console" : "Expand console"}
-            aria-expanded={isOpen}
-          >
-            {isOpen ? <ChevronDown /> : <ChevronUp />}
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={onToggleOpen}
+          aria-label={isOpen ? "Collapse console" : "Expand console"}
+          aria-expanded={isOpen}
+          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-fill hover:text-ink"
+        >
+          {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+        </button>
       </div>
 
       {isOpen ? (
-        <div className="flex-1 space-y-3 overflow-y-auto p-4 font-sans">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {activeTab === "testcase" ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 border-b border-border-hairline pb-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {effectiveInputs.map((_, index) => (
+              <div className="flex items-center gap-1 overflow-x-auto">
+                {inputs.map((_, index) => (
+                  <CasePill key={index} active={selectedCaseIdx === index} onClick={() => setSelectedCaseIdx(index)}>
+                    Case {index + 1}
+                  </CasePill>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleAddCase}
+                  disabled={inputs.length >= MAX_CUSTOM_CASES}
+                  aria-label="Add test case"
+                  title={inputs.length >= MAX_CUSTOM_CASES ? `Up to ${MAX_CUSTOM_CASES} cases` : "Add test case"}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-fill hover:text-ink disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  {inputs.length > 1 ? (
                     <button
-                      key={index}
                       type="button"
-                      onClick={() => setSelectedCaseIdx(index)}
-                      aria-pressed={selectedCaseIdx === index}
-                      className={`shrink-0 rounded-md px-3 py-1 font-mono text-xs transition-colors ${
-                        selectedCaseIdx === index
-                          ? "border border-border-subtle bg-surface-hover text-text-primary"
-                          : "text-text-muted hover:text-text-primary"
-                      }`}
-                    >
-                      Case {index + 1}
-                    </button>
-                  ))}
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleAddCase}
-                    disabled={effectiveInputs.length >= MAX_CUSTOM_CASES}
-                    aria-label="Add test case"
-                    title={
-                      effectiveInputs.length >= MAX_CUSTOM_CASES
-                        ? `Maximum of ${MAX_CUSTOM_CASES} cases`
-                        : "Add test case"
-                    }
-                  >
-                    <Plus />
-                  </Button>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <span className="mr-1 font-mono text-[10px] text-text-muted">
-                    {effectiveInputs.length}/{MAX_CUSTOM_CASES}
-                  </span>
-                  {effectiveInputs.length > 1 ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
                       onClick={() => handleRemoveCase(selectedCaseIdx)}
-                      aria-label="Remove current test case"
+                      className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-fill hover:text-ink"
                     >
-                      <Trash2 />
-                    </Button>
+                      <X className="h-3.5 w-3.5" />
+                      Remove
+                    </button>
                   ) : null}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleResetInputs}
-                    aria-label="Reset to sample test cases"
-                  >
-                    <RotateCcw />
-                  </Button>
+                  {isCustomized ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateInputs([]);
+                        setSelectedCaseIdx(0);
+                      }}
+                      className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-ink-muted transition-colors hover:bg-fill hover:text-ink"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-xs text-text-muted">
-                  <label htmlFor="custom-testcase-input">Input (stdin)</label>
-                  <span>Case {selectedCaseIdx + 1}</span>
-                </div>
-                <textarea
-                  id="custom-testcase-input"
-                  rows={4}
-                  value={effectiveInputs[selectedCaseIdx] ?? ""}
-                  onChange={(event) => handleInputChange(selectedCaseIdx, event.target.value)}
-                  placeholder="Enter test case input"
-                  className="w-full rounded-md border border-border-hairline bg-surface-base p-3 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-primary/70 focus:outline-none focus:ring-1 focus:ring-primary/40"
-                />
-                {effectiveInputs.length >= MAX_CUSTOM_CASES ? (
-                  <p className="text-[11px] text-text-muted">
-                    Custom test cases are limited to {MAX_CUSTOM_CASES} per run.
-                  </p>
-                ) : null}
-              </div>
+              <label htmlFor="custom-testcase-input" className="sr-only">
+                Input for case {selectedCaseIdx + 1}
+              </label>
+              <textarea
+                id="custom-testcase-input"
+                rows={4}
+                value={inputs[selectedCaseIdx] ?? ""}
+                onChange={(event) => handleInputChange(selectedCaseIdx, event.target.value)}
+                placeholder="Input passed to your program on stdin"
+                spellCheck={false}
+                className="w-full resize-none rounded-xl bg-white/65 p-3 font-mono text-[13px] leading-5 text-ink ring-1 ring-hairline outline-none transition-shadow placeholder:text-ink-muted/80 focus:bg-white/90 focus:ring-[3px] focus:ring-ocean/25"
+              />
+              <p className="text-xs text-ink-muted">
+                Run checks these inputs against the examples. Custom inputs show your output only.
+              </p>
             </div>
-          ) : null}
-
-          {activeTab === "runResult" ? (
-            <div className="space-y-3">
-              {isRunning ? (
-                <div className="flex items-center justify-center gap-3 py-8 font-mono text-xs text-text-muted">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-container border-t-transparent" />
-                  <span>Running test cases…</span>
-                </div>
-              ) : !runResult ? (
-                <p className="py-8 text-center text-xs text-text-muted">
-                  Run your code to test it against the sample cases.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-hairline bg-surface-base p-3">
-                    <div className="flex items-center gap-2">
-                      <VerdictBadge status={runResult.status} />
-                      <span className="font-mono text-xs text-text-muted">
-                        {runTotalCount > 0
-                          ? `${runPassedCount} / ${runTotalCount} cases passed`
-                          : "Run complete"}
-                      </span>
-                    </div>
-                    <span className="flex items-center gap-1.5 font-mono text-xs text-text-muted">
-                      <Clock className="h-3.5 w-3.5" />
-                      {runResult.durationMs ?? runResult.executionTimeMs ?? 0}ms
-                    </span>
-                  </div>
-
-                  {runResult.cases && runResult.cases.length > 0 ? (
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border-hairline pb-2">
-                        {runResult.cases.map((item, index) => (
-                          <button
-                            key={index}
-                            type="button"
-                            onClick={() => setSelectedRunCaseIdx(index)}
-                            aria-pressed={selectedRunCaseIdx === index}
-                            className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1 font-mono text-xs transition-colors ${
-                              selectedRunCaseIdx === index
-                                ? "border border-border-subtle bg-surface-hover text-text-primary"
-                                : "text-text-muted hover:text-text-primary"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                item.passed ? "bg-status-accepted" : "bg-status-error"
-                              }`}
-                            />
-                            Case {index + 1}
-                          </button>
-                        ))}
-                      </div>
-
-                      {(() => {
-                        const activeCase =
-                          runResult.cases[selectedRunCaseIdx] ?? runResult.cases[0];
-                        if (!activeCase) return null;
-
-                        return (
-                          <div className="space-y-3">
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between font-mono text-xs text-text-muted">
-                                <span>Input</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopy(activeCase.input || "", `run-input-${selectedRunCaseIdx}`)
-                                  }
-                                  className="flex items-center gap-1 hover:text-text-primary"
-                                >
-                                  {copiedField === `run-input-${selectedRunCaseIdx}` ? (
-                                    <Check className="h-3 w-3 text-status-accepted" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
-                                  Copy
-                                </button>
-                              </div>
-                              <pre className="whitespace-pre-wrap rounded-md border border-border-hairline bg-surface-base p-3 font-mono text-xs text-text-primary">
-                                {activeCase.input || "(empty)"}
-                              </pre>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between font-mono text-xs text-text-muted">
-                                <span className="flex items-center gap-1.5">
-                                  Output
-                                  {activeCase.passed ? (
-                                    <span className="text-[10px] font-semibold text-status-accepted">
-                                      Matches expected
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10px] font-semibold text-status-error">
-                                      Does not match
-                                    </span>
-                                  )}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleCopy(
-                                      activeCase.actualOutput || "",
-                                      `run-output-${selectedRunCaseIdx}`,
-                                    )
-                                  }
-                                  className="flex items-center gap-1 hover:text-text-primary"
-                                >
-                                  {copiedField === `run-output-${selectedRunCaseIdx}` ? (
-                                    <Check className="h-3 w-3 text-status-accepted" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
-                                  Copy
-                                </button>
-                              </div>
-                              <pre
-                                className={`max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border p-3 font-mono text-xs ${
-                                  activeCase.passed
-                                    ? "border-border-hairline bg-surface-base text-text-primary"
-                                    : "border-status-error/30 bg-status-error/5 text-status-error"
-                                }`}
-                              >
-                                {activeCase.actualOutput || "(no output)"}
-                              </pre>
-                            </div>
-
-                            {activeCase.expectedOutput ? (
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between font-mono text-xs text-text-muted">
-                                  <span>Expected output</span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleCopy(
-                                        activeCase.expectedOutput || "",
-                                        `run-expected-${selectedRunCaseIdx}`,
-                                      )
-                                    }
-                                    className="flex items-center gap-1 hover:text-text-primary"
-                                  >
-                                    {copiedField === `run-expected-${selectedRunCaseIdx}` ? (
-                                      <Check className="h-3 w-3 text-status-accepted" />
-                                    ) : (
-                                      <Copy className="h-3 w-3" />
-                                    )}
-                                    Copy
-                                  </button>
-                                </div>
-                                <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border border-border-hairline bg-surface-base p-3 font-mono text-xs text-text-primary">
-                                  {activeCase.expectedOutput}
-                                </pre>
-                              </div>
-                            ) : null}
-
-                            {activeCase.error ? (
-                              <div className="space-y-1.5">
-                                <div className="flex items-center gap-1.5 font-mono text-xs text-status-error">
-                                  <AlertTriangle className="h-3.5 w-3.5" />
-                                  Error
-                                </div>
-                                <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border border-status-error/20 bg-status-error/10 p-3 font-mono text-xs text-status-error">
-                                  {activeCase.error}
-                                </pre>
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {runResult.error ? (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-1.5 font-mono text-xs text-status-error">
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                            Error
-                          </div>
-                          <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border border-status-error/20 bg-status-error/10 p-3 font-mono text-xs text-status-error">
-                            {runResult.error}
-                          </pre>
-                        </div>
-                      ) : null}
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between font-mono text-xs text-text-muted">
-                          <span>Output</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(runResult.output || "", "run-output")}
-                            className="flex items-center gap-1 hover:text-text-primary"
-                          >
-                            {copiedField === "run-output" ? (
-                              <Check className="h-3 w-3 text-status-accepted" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
-                          </button>
-                        </div>
-                        <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md border border-border-hairline bg-surface-base p-3 font-mono text-xs text-text-primary">
-                          {runResult.output || "(no output)"}
-                        </pre>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {activeTab === "subResult" ? (
-            <div className="space-y-3">
-              {isSubmitting ? (
-                <div className="flex flex-col items-center justify-center gap-3 py-6 font-mono text-xs text-text-muted">
-                  <div className="flex items-center gap-2.5">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-container border-t-transparent" />
-                    <span>
-                      {liveProgress?.phase === "compiling"
-                        ? "Compiling…"
-                        : liveProgress?.phase === "testcase"
-                          ? `Running test case ${liveProgress.current} of ${liveProgress.total}…`
-                          : "Running the full test suite…"}
-                    </span>
-                  </div>
-                  {liveProgress?.phase === "testcase" && liveProgress.total ? (
-                    <div className="mt-1 h-1.5 w-56 overflow-hidden rounded-full border border-border-hairline bg-surface-base">
-                      <div
-                        className="h-full bg-primary-container transition-all duration-200"
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              ) : pollTimedOut ? (
-                <div className="rounded-md border border-status-warning/30 bg-status-warning/10 p-4 text-xs text-status-warning">
-                  This submission is taking longer than expected. Check the Submissions page for the
-                  final verdict.
-                </div>
-              ) : !submissionResult ? (
-                <p className="py-8 text-center text-xs text-text-muted">
-                  Submit your solution to run it against the full test suite.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-hairline bg-surface-base p-3">
-                    <div className="flex items-center gap-2">
-                      <VerdictBadge status={submissionResult.status} />
-                      <span className="font-mono text-xs text-text-muted">
-                        {totalTests > 0
-                          ? `${passedTests} / ${totalTests} test cases passed`
-                          : "Submission complete"}
-                      </span>
-                    </div>
-                    {totalTests > 0 ? (
-                      <span className="font-mono text-xs text-text-muted">
-                        {Math.round((passedTests / Math.max(totalTests, 1)) * 100)}%
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {totalTests > 0 ? (
-                    <div className="space-y-2 rounded-md border border-border-hairline bg-surface-base p-3">
-                      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wide text-text-muted">
-                        <span>Test cases</span>
-                        <span>Passed {passedTests} of {totalTests}</span>
-                      </div>
-
-                      {caseResults.length > 0 ? (
-                        <div
-                          className="grid gap-1 pt-1"
-                          style={{
-                            gridTemplateColumns: `repeat(${Math.min(caseResults.length, 30)}, minmax(0, 1fr))`,
-                          }}
-                        >
-                          {caseResults.map((result, index) => (
-                            <div
-                              key={index}
-                              className={`h-2 rounded-[2px] ${
-                                result.passed
-                                  ? "bg-status-accepted"
-                                  : result.timedOut
-                                    ? "bg-status-warning"
-                                    : "bg-status-error"
-                              }`}
-                              title={`Test case ${index + 1}: ${
-                                result.passed
-                                  ? "Passed"
-                                  : result.timedOut
-                                    ? "Timed out"
-                                    : "Failed"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="h-1.5 overflow-hidden rounded-full bg-surface-container">
-                          <div
-                            className={`h-full rounded-full ${
-                              isAccepted ? "bg-status-accepted" : "bg-status-warning"
-                            }`}
-                            style={{
-                              width: `${Math.round((passedTests / Math.max(totalTests, 1)) * 100)}%`,
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-
-                  {submissionResult.output ? (
-                    <div className="space-y-1.5 rounded-md border border-border-hairline bg-surface-base p-3">
-                      <p className="font-mono text-[10px] uppercase tracking-wide text-text-muted">
-                        Output
-                      </p>
-                      <pre className="whitespace-pre-wrap font-mono text-xs text-text-primary">
-                        {submissionResult.output}
-                      </pre>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            </div>
+          ) : latestAction === null ? (
+            <p className="py-10 text-center text-sm text-ink-muted">
+              Run your code{shortcutHint ? ` (${shortcutHint})` : ""} to see results here.
+            </p>
+          ) : latestAction === "run" ? (
+            isRunning ? (
+              <Pending label="Running your code…" />
+            ) : runResult ? (
+              <RunResultView
+                result={runResult}
+                selected={selectedRunCaseIdx}
+                onSelect={setSelectedRunCaseIdx}
+                copy={copy}
+              />
+            ) : (
+              <p className="py-10 text-center text-sm text-ink-muted">The run didn't return a result.</p>
+            )
+          ) : isSubmitting ? (
+            <Pending
+              label={
+                liveProgress?.phase === "compiling"
+                  ? "Compiling…"
+                  : liveProgress?.phase === "testcase"
+                    ? `Running test ${liveProgress.current} of ${liveProgress.total}…`
+                    : "Submitting…"
+              }
+              progress={
+                liveProgress?.phase === "testcase" && liveProgress.total
+                  ? Math.round(((liveProgress.current ?? 0) / liveProgress.total) * 100)
+                  : undefined
+              }
+            />
+          ) : pollTimedOut ? (
+            <p className="rounded-xl bg-sand/35 p-4 text-sm text-warning">
+              This is taking longer than usual. Your verdict will appear on the Submissions page.
+            </p>
+          ) : submissionResult ? (
+            <SubmitResultView result={submissionResult} copy={copy} />
           ) : null}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RunResultView({
+  result,
+  selected,
+  onSelect,
+  copy,
+}: {
+  result: RunResultResponse;
+  selected: number;
+  onSelect: (index: number) => void;
+  copy: ReturnType<typeof useCopy>;
+}) {
+  const cases = result.cases ?? [];
+  const passed = cases.filter((item) => item.passed).length;
+  const active = cases[selected] ?? cases[0];
+
+  return (
+    <div className="space-y-4">
+      <Verdict
+        status={result.status}
+        subtitle={cases.length > 0 ? `${passed} of ${cases.length} cases passed` : undefined}
+        timeMs={cases.length > 0 ? result.executionTimeMs ?? result.durationMs : null}
+        memoryKb={result.memoryKb}
+      />
+
+      {cases.length > 0 ? (
+        <>
+          <div className="flex gap-1 overflow-x-auto">
+            {cases.map((item, index) => (
+              <CasePill key={index} active={selected === index} onClick={() => onSelect(index)} passed={item.passed}>
+                Case {index + 1}
+              </CasePill>
+            ))}
+          </div>
+
+          {active ? (
+            <div className="space-y-3">
+              <Block label="Input" value={active.input} copyId={`in-${selected}`} copy={copy} />
+              {active.error ? (
+                <Block label="Error" value={active.error} tone="danger" copyId={`err-${selected}`} copy={copy} />
+              ) : null}
+              {active.expectedOutput ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Block
+                    label="Your output"
+                    value={active.actualOutput}
+                    tone={active.passed ? "default" : "danger"}
+                    copyId={`out-${selected}`}
+                    copy={copy}
+                  />
+                  <Block label="Expected" value={active.expectedOutput} copyId={`exp-${selected}`} copy={copy} />
+                </div>
+              ) : (
+                <Block label="Output" value={active.actualOutput} copyId={`out-${selected}`} copy={copy} />
+              )}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <div className="space-y-3">
+          {result.error ? <Block label="Error" value={result.error} tone="danger" copyId="run-err" copy={copy} /> : null}
+          {result.output ? <Block label="Output" value={result.output} copyId="run-out" copy={copy} /> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SubmitResultView({ result, copy }: { result: SubmissionResultView; copy: ReturnType<typeof useCopy> }) {
+  const passed = result.passedCount ?? 0;
+  const total = result.totalCount ?? 0;
+  const cases = result.cases ?? [];
+  const accepted = result.status === "Accepted";
+  const firstFailing = cases.findIndex((item) => !item.passed);
+
+  return (
+    <div className="space-y-4">
+      <Verdict
+        status={result.status}
+        subtitle={total > 0 ? `${passed} of ${total} test cases passed` : undefined}
+        timeMs={accepted ? result.timeMs : null}
+        memoryKb={accepted ? result.memoryKb : null}
+      />
+
+      {total > 0 ? (
+        <div className="flex flex-wrap gap-1.5" aria-label={`${passed} of ${total} test cases passed`}>
+          {Array.from({ length: total }).map((_, index) => {
+            const item = cases[index];
+            return (
+              <span
+                key={index}
+                title={`Test ${index + 1}: ${!item ? "Not run" : item.passed ? "Passed" : item.timedOut ? "Timed out" : "Failed"}`}
+                className={cn(
+                  "h-2.5 w-2.5 rounded-full",
+                  !item ? "bg-fill-strong" : item.passed ? "bg-success" : item.timedOut ? "bg-[#D4A64A]" : "bg-danger",
+                )}
+              />
+            );
+          })}
+        </div>
+      ) : null}
+
+      {!accepted && (result.error || result.output) ? (
+        <Block
+          label={
+            result.status === "CompileError"
+              ? "Compiler output"
+              : firstFailing >= 0
+                ? `Output on test ${firstFailing + 1}`
+                : "Output"
+          }
+          value={result.error || result.output || ""}
+          tone="danger"
+          copyId="sub-out"
+          copy={copy}
+        />
+      ) : null}
+
+      {!accepted && firstFailing >= 0 ? (
+        <p className="text-xs text-ink-muted">
+          Hidden test details aren't shown. Try edge cases like empty input, duplicates, or large values.
+        </p>
       ) : null}
     </div>
   );

@@ -93,29 +93,27 @@ export default function CodeEditor({
   return (
     <div
       ref={containerRef}
-      className={`flex h-full flex-col overflow-hidden rounded-lg border border-border-hairline bg-surface-base ${
-        isFullscreen ? "fixed inset-0 z-50 rounded-none border-none" : ""
+      className={`glass-strong flex h-full flex-col overflow-hidden ${
+        isFullscreen ? "fixed inset-0 z-50 rounded-none" : "rounded-2xl"
       }`}
     >
-      <div className="flex h-9 shrink-0 select-none items-center justify-between border-b border-border-hairline bg-surface-elevated px-3">
-        <div className="flex h-full items-center gap-2 font-mono text-xs text-text-primary">
-          <Code2 className="h-3.5 w-3.5 text-[#38bdf8]" />
+      <div className="flex h-11 shrink-0 select-none items-center justify-between border-b border-hairline pl-4 pr-2">
+        <div className="flex h-full items-center gap-2 text-[13px] font-medium text-ink-secondary">
+          <Code2 className="h-4 w-4 text-ocean" />
           <span>{fileName}</span>
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-[11px] text-text-muted">
-          <span className="hidden uppercase sm:inline">{language}</span>
-
-          <div className="flex items-center gap-0.5 border-l border-border-hairline pl-2">
+        <div className="flex items-center text-ink-muted">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={handleCopy}
               aria-label="Copy code"
               title="Copy code"
-              className="rounded p-1 transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-fill hover:text-ink"
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5 text-status-accepted" />
+                <Check className="h-3.5 w-3.5 text-success" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
@@ -127,7 +125,7 @@ export default function CodeEditor({
                 onClick={onReset}
                 aria-label="Reset to starter code"
                 title="Reset to starter code"
-                className="rounded p-1 transition-colors hover:bg-surface-hover hover:text-text-primary"
+                className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-fill hover:text-ink"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -139,9 +137,9 @@ export default function CodeEditor({
               aria-label={minimapEnabled ? "Hide minimap" : "Show minimap"}
               aria-pressed={minimapEnabled}
               title="Toggle minimap"
-              className="rounded p-1 transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-fill hover:text-ink"
             >
-              <Map className={`h-3.5 w-3.5 ${minimapEnabled ? "text-primary" : ""}`} />
+              <Map className={`h-3.5 w-3.5 ${minimapEnabled ? "text-ocean-ink" : ""}`} />
             </button>
 
             <button
@@ -149,7 +147,7 @@ export default function CodeEditor({
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              className="rounded p-1 transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-fill hover:text-ink"
             >
               {isFullscreen ? (
                 <Minimize2 className="h-3.5 w-3.5" />
@@ -172,19 +170,20 @@ export default function CodeEditor({
           options={{
             readOnly: disabled,
             minimap: { enabled: minimapEnabled },
-            fontSize: 13,
+            fontSize: 14,
+            lineHeight: 22,
             fontFamily: EDITOR_FONT_FAMILY,
             lineNumbers: "on",
             lineNumbersMinChars: 3,
             glyphMargin: false,
             folding: true,
             scrollBeyondLastLine: false,
-            renderLineHighlight: "all",
+            renderLineHighlight: "line",
             cursorBlinking: "smooth",
             smoothScrolling: true,
             automaticLayout: true,
             tabSize: 4,
-            padding: { top: 12, bottom: 12 },
+            padding: { top: 16, bottom: 16 },
             overviewRulerBorder: false,
             hideCursorInOverviewRuler: true,
             scrollbar: {

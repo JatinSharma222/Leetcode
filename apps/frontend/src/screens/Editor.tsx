@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
-  AlertTriangle,
+  AlertCircle,
   ArrowLeft,
+  ArrowUp,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
-  ChevronRight,
-  Clock,
+  ChevronUp,
   Copy,
-  FileText,
   History,
   Lightbulb,
-  Pause,
   Play,
-  Rocket,
-  Sparkles,
   Star,
-  Timer,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -26,7 +22,7 @@ import ConsolePanel, {
   type LiveEvaluationProgress,
   type SubmissionResultView,
 } from "@/components/ui/ConsolePanel";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Markdown } from "@/components/ui/markdown";
@@ -57,11 +53,15 @@ import {
 import {
   formatDateTime,
   formatRelativeTime,
+  formatRuntime,
   getDifficultyMeta,
+  getLanguageLabel,
   getModifierKey,
   getStatusMeta,
+  toneTextClass,
 } from "@/lib/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 
 const LANGUAGES = [
   { value: "python", label: "Python 3" },
@@ -90,14 +90,12 @@ export default function Editor() {
   const [revealedHints, setRevealedHints] = useState(0);
   const [copiedExampleIndex, setCopiedExampleIndex] = useState<number | null>(null);
 
-  const [timerSeconds, setTimerSeconds] = useState(0);
-  const [isTimerRunning, setIsTimerRunning] = useState(true);
-
   const [isRunning, setIsRunning] = useState(false);
   const [runResult, setRunResult] = useState<RunResultResponse | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [customInputs, setCustomInputs] = useState<string[]>([]);
   const [isConsoleOpen, setIsConsoleOpen] = useState(true);
+  const [latestAction, setLatestAction] = useState<"run" | "submit" | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [liveProgress, setLiveProgress] = useState<LiveEvaluationProgress | null>(null);
@@ -158,8 +156,7 @@ export default function Editor() {
       setCustomInputs([]);
       setRevealedHints(0);
       setActiveLeftTab("description");
-      setTimerSeconds(0);
-      setIsTimerRunning(true);
+      setLatestAction(null);
       setIsConsoleOpen(true);
 
       try {
@@ -230,12 +227,6 @@ export default function Editor() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!isTimerRunning) return;
-    const interval = window.setInterval(() => setTimerSeconds((value) => value + 1), 1000);
-    return () => window.clearInterval(interval);
-  }, [isTimerRunning]);
-
   const persistDraft = useCallback(
     (value: string, lang: string) => {
       if (!question) return;
@@ -263,6 +254,7 @@ export default function Editor() {
   };
 
   const clearEvaluationState = () => {
+    setLatestAction(null);
     setRunResult(null);
     setRunError(null);
     setSubmissionResult(null);
@@ -317,6 +309,7 @@ export default function Editor() {
     if (!question || isRunning || isSubmitting) return;
     persistDraft(code, language);
     setIsRunning(true);
+    setLatestAction("run");
     setRunResult(null);
     setRunError(null);
     setIsConsoleOpen(true);
@@ -348,6 +341,7 @@ export default function Editor() {
     unsubscribeRef.current = null;
 
     setIsSubmitting(true);
+    setLatestAction("submit");
     setLiveProgress(null);
     setSubmissionResult(null);
     setSubmitError(null);
@@ -384,6 +378,9 @@ export default function Editor() {
             output: event.output,
             passedCount: event.passedCount ?? 0,
             totalCount: event.totalCount ?? 0,
+            timeMs: event.timeMs ?? null,
+            memoryKb: event.memoryKb ?? null,
+            error: event.error,
             cases: event.cases,
           });
           refreshSubmissions();
@@ -404,6 +401,8 @@ export default function Editor() {
                 output: result.output,
                 passedCount: result.passedCount,
                 totalCount: result.totalCount,
+                timeMs: result.timeMs ?? null,
+                memoryKb: result.memoryKb ?? null,
                 cases: result.results.map((item) => ({
                   passed: item.passed,
                   timedOut: item.timedOut,
@@ -525,20 +524,18 @@ export default function Editor() {
 
   if (loading) {
     return (
-      <div className="min-h-dvh bg-surface-base font-sans text-text-primary">
-        <div className="border-b border-border-hairline px-6 py-4">
-          <Skeleton className="h-6 w-64" />
+      <div className="flex h-dvh flex-col gap-3 p-3">
+        <div className="glass flex h-14 items-center rounded-2xl px-4">
+          <Skeleton className="h-5 w-64" />
         </div>
-        <div className="grid min-h-[calc(100dvh-64px)] grid-cols-2">
-          <div className="space-y-4 border-r border-border-hairline p-6">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[45%_1fr]">
+          <div className="glass space-y-4 rounded-2xl p-6">
             <Skeleton className="h-8 w-2/3" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-5/6" />
             <Skeleton className="h-4 w-4/6" />
           </div>
-          <div className="p-4">
-            <Skeleton className="h-full w-full" />
-          </div>
+          <div className="glass-strong hidden rounded-2xl md:block" />
         </div>
       </div>
     );
@@ -546,113 +543,80 @@ export default function Editor() {
 
   if (loadError || !question) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface-base px-4 font-sans">
-        <EmptyState
-          icon={AlertTriangle}
-          title={loadError ? "Could not load this problem" : "Problem not found"}
-          description={
-            loadError ?? "The problem you are looking for does not exist or is no longer available."
-          }
-          action={
-            <Button variant="secondary" asChild>
-              <Link to="/">
-                <ArrowLeft />
-                Back to problems
-              </Link>
-            </Button>
-          }
-          className="max-w-md"
-        />
+      <div className="flex min-h-dvh items-center justify-center px-4">
+        <Card className="w-full max-w-md">
+          <EmptyState
+            icon={AlertCircle}
+            title={loadError ? "Couldn't load this problem" : "Problem not found"}
+            description={loadError ?? "This problem doesn't exist or is no longer available."}
+            action={
+              <Button asChild>
+                <Link to="/">
+                  <ArrowLeft />
+                  Back to problems
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
       </div>
     );
   }
 
+  const tabs: { id: LeftTab; label: string; count?: number }[] = [
+    { id: "description", label: "Description" },
+    { id: "hints", label: "Hints" },
+    ...(showEditorial ? [{ id: "editorial" as const, label: "Approach" }] : []),
+    { id: "submissions", label: "Submissions", count: pastSubmissions.length || undefined },
+  ];
+
   return (
-    <div
-      className={`flex h-dvh flex-col overflow-hidden bg-surface-base font-sans text-text-primary ${
-        isDraggingH || isDraggingV ? "select-none" : ""
-      }`}
-    >
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-hairline bg-surface-elevated px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            to="/"
-            className="flex items-center gap-1 text-xs text-text-secondary transition-colors hover:text-text-primary"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Problems</span>
-          </Link>
+    <div className={cn("flex h-dvh flex-col gap-3 p-3", (isDraggingH || isDraggingV) && "select-none")}>
+      <header className="glass flex h-14 shrink-0 items-center justify-between gap-3 rounded-2xl pl-2 pr-2.5">
+        <div className="flex min-w-0 items-center gap-1">
+          <Button variant="ghost" size="sm" asChild className="px-2.5">
+            <Link to="/">
+              <ChevronLeft />
+              <span className="hidden sm:inline">Problems</span>
+            </Link>
+          </Button>
 
-          <div className="flex items-center rounded border border-border-hairline bg-surface-base">
-            {prevQuestion ? (
-              <Link
-                to={`/problem/${prevQuestion.id}`}
-                title={`Previous: ${prevQuestion.title}`}
-                aria-label={`Previous problem: ${prevQuestion.title}`}
-                className="rounded p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <span className="p-1 text-text-muted/30">
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </span>
-            )}
-            {nextQuestion ? (
-              <Link
-                to={`/problem/${nextQuestion.id}`}
-                title={`Next: ${nextQuestion.title}`}
-                aria-label={`Next problem: ${nextQuestion.title}`}
-                className="rounded p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <span className="p-1 text-text-muted/30">
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
+          <div className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
+
+          <div className="flex items-center">
+            {[
+              { target: prevQuestion, label: "Previous", Icon: ChevronUp },
+              { target: nextQuestion, label: "Next", Icon: ChevronDown },
+            ].map(({ target, label, Icon }) =>
+              target ? (
+                <Link
+                  key={label}
+                  to={`/problem/${target.id}`}
+                  title={`${label}: ${target.title}`}
+                  aria-label={`${label} problem: ${target.title}`}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-fill hover:text-ink"
+                >
+                  <Icon className="h-4 w-4" />
+                </Link>
+              ) : (
+                <span key={label} className="flex h-8 w-8 items-center justify-center text-ink-muted/30">
+                  <Icon className="h-4 w-4" />
+                </span>
+              ),
             )}
           </div>
 
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate font-display text-sm font-medium tracking-tight text-text-primary">
-              {currentIndex >= 0 ? `${currentIndex + 1}. ` : ""}
-              {question.title}
-            </h1>
-            <Badge variant={difficulty.tone} className="hidden shrink-0 sm:inline-flex">
-              {difficulty.label}
-            </Badge>
-            {isSolved ? (
-              <CheckCircle2
-                className="hidden h-3.5 w-3.5 shrink-0 text-status-accepted sm:block"
-                aria-label="Solved"
-              />
-            ) : null}
-          </div>
+          <h1 className="ml-1 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">
+            {question.title}
+          </h1>
+          {isSolved ? (
+            <CheckCircle2 className="ml-1 h-4 w-4 shrink-0 fill-success text-white" aria-label="Solved" />
+          ) : null}
         </div>
 
-        <div className="hidden items-center gap-2 rounded-full border border-border-hairline bg-surface-base px-2.5 py-1 md:flex">
-          <Timer className="h-3.5 w-3.5 text-text-muted" />
-          <span className="font-mono text-xs font-medium tabular-nums text-text-primary">
-            {String(Math.floor(timerSeconds / 60)).padStart(2, "0")}:
-            {String(timerSeconds % 60).padStart(2, "0")}
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsTimerRunning((value) => !value)}
-            aria-label={isTimerRunning ? "Pause session timer" : "Resume session timer"}
-            className="text-text-muted transition-colors hover:text-text-primary"
-          >
-            {isTimerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-          </button>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            className="hidden font-mono text-[10px] text-text-muted lg:inline"
-            aria-live="polite"
-          >
-            {draftStatus === "saving" ? "Saving…" : draftStatus === "saved" ? "Draft saved" : ""}
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden text-xs text-ink-muted lg:inline" aria-live="polite">
+            {draftStatus === "saving" ? "Saving…" : draftStatus === "saved" ? "Saved" : ""}
           </span>
 
           <Select
@@ -660,7 +624,7 @@ export default function Editor() {
             onChange={(event) => handleLanguageChange(event.target.value)}
             disabled={isSubmitting || isRunning}
             aria-label="Language"
-            className="h-7 w-32 text-xs"
+            className="h-9 w-[132px] rounded-full text-[13px]"
           >
             {LANGUAGES.map((item) => (
               <option key={item.value} value={item.value}>
@@ -670,27 +634,22 @@ export default function Editor() {
           </Select>
 
           <Button
-            variant="secondary"
-            size="sm"
             onClick={handleRunCode}
             disabled={isRunning || isSubmitting}
+            title={`Run sample tests (${modifier}')`}
           >
-            <Play className={isRunning ? "animate-spin" : undefined} />
-            {isRunning ? "Running" : "Run"}
-            <kbd className="hidden font-mono text-[10px] text-text-muted lg:inline">{modifier}'</kbd>
+            {isRunning ? <Spinner /> : <Play className="fill-current" />}
+            Run
           </Button>
 
           <Button
             variant="primary"
-            size="sm"
             onClick={handleSubmitCode}
             disabled={isSubmitting || isRunning}
+            title={`Submit (${modifier}↵)`}
           >
-            <Rocket />
-            {isSubmitting ? "Submitting" : "Submit"}
-            <kbd className="hidden font-mono text-[10px] text-white/70 lg:inline">
-              {modifier}↵
-            </kbd>
+            {isSubmitting ? <Spinner light /> : <ArrowUp />}
+            Submit
           </Button>
         </div>
       </header>
@@ -698,67 +657,48 @@ export default function Editor() {
       {runError || submitError ? (
         <div
           role="alert"
-          className="flex shrink-0 items-center gap-2 border-b border-status-error/30 bg-status-error/10 px-4 py-1.5 text-xs text-status-error"
+          className="flex shrink-0 items-center gap-2 rounded-xl bg-danger/10 px-4 py-2 text-[13px] text-danger"
         >
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{runError || submitError}</span>
         </div>
       ) : null}
 
-      <div ref={workspaceRef} className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div ref={workspaceRef} className="relative flex min-h-0 flex-1">
         <section
           style={{ width: `${leftPanePercent}%` }}
-          className="flex min-w-[320px] shrink-0 flex-col overflow-hidden border-r border-border-hairline bg-surface-elevated"
+          className="glass flex min-w-[320px] shrink-0 flex-col overflow-hidden rounded-2xl"
           aria-label="Problem details"
         >
-          <div
-            role="tablist"
-            aria-label="Problem panels"
-            className="flex h-10 shrink-0 items-center gap-1 border-b border-border-hairline bg-surface-base/60 px-3"
-          >
-            {[
-              { id: "description" as const, label: "Description", icon: FileText },
-              { id: "hints" as const, label: "Hints", icon: Lightbulb },
-              { id: "submissions" as const, label: "Submissions", icon: History },
-              ...(showEditorial
-                ? [{ id: "editorial" as const, label: "Approach", icon: Sparkles }]
-                : []),
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activeLeftTab === tab.id}
-                onClick={() => setActiveLeftTab(tab.id)}
-                className={`relative flex h-full items-center gap-1.5 px-2 text-xs transition-colors ${
-                  activeLeftTab === tab.id
-                    ? "font-medium text-text-primary"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                <tab.icon className="h-3.5 w-3.5" />
-                {tab.label}
-                {tab.id === "hints" ? (
-                  <span className="font-mono text-[10px] text-text-muted">{hints.length}</span>
-                ) : null}
-                {tab.id === "submissions" ? (
-                  <span className="font-mono text-[10px] text-text-muted">
-                    {pastSubmissions.length}
-                  </span>
-                ) : null}
-                {activeLeftTab === tab.id ? (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-primary-container" />
-                ) : null}
-              </button>
-            ))}
+          <div className="shrink-0 px-4 pb-2 pt-4">
+            <div role="tablist" aria-label="Problem panels" className="flex rounded-full bg-fill p-1">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeLeftTab === tab.id}
+                  onClick={() => setActiveLeftTab(tab.id)}
+                  className={cn(
+                    "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-all duration-200",
+                    activeLeftTab === tab.id
+                      ? "bg-white text-ink shadow-[0_1px_3px_rgba(36,57,91,0.14)]"
+                      : "text-ink-secondary hover:text-ink",
+                  )}
+                >
+                  {tab.label}
+                  {tab.count ? <span className="text-[11px] text-ink-muted">{tab.count}</span> : null}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex-1 select-text overflow-y-auto p-5 text-sm text-text-secondary">
+          <div className="flex-1 select-text overflow-y-auto px-6 pb-8 pt-4">
             {activeLeftTab === "description" ? (
-              <div className="space-y-5">
-                <div className="space-y-2">
+              <article className="space-y-6">
+                <div>
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-xl font-semibold tracking-tight text-text-primary">
+                    <h2 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink">
                       {question.title}
                     </h2>
                     <button
@@ -766,49 +706,38 @@ export default function Editor() {
                       onClick={handleToggleBookmark}
                       aria-label={isBookmarked ? "Remove bookmark" : "Bookmark problem"}
                       aria-pressed={isBookmarked}
-                      className="rounded p-1 text-text-muted transition-colors hover:bg-surface-base hover:text-status-warning"
+                      className={cn(
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-fill",
+                        isBookmarked ? "text-[#D4A64A]" : "text-ink-muted hover:text-ink",
+                      )}
                     >
-                      <Star className={`h-4 w-4 ${isBookmarked ? "fill-current text-status-warning" : ""}`} />
+                      <Star className={cn("h-[18px] w-[18px]", isBookmarked && "fill-current")} />
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Badge variant={difficulty.tone}>{difficulty.label}</Badge>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                    <span className={cn("font-medium", difficulty.textClass)}>{difficulty.label}</span>
+                    <span className="text-ink-muted">{question.category ?? "General"}</span>
                     {isSolved ? (
-                      <Badge variant="success">
-                        <CheckCircle2 className="h-3 w-3" />
+                      <span className="flex items-center gap-1 font-medium text-success">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
                         Solved
-                      </Badge>
+                      </span>
                     ) : hasAttempted ? (
-                      <Badge variant="warning">
-                        <Clock className="h-3 w-3" />
-                        Attempted
-                      </Badge>
+                      <span className="text-warning">Attempted</span>
                     ) : null}
-                    <span className="text-text-muted">{question.category ?? "Uncategorized"}</span>
-                    <span className="text-text-muted">·</span>
-                    <span className="text-text-muted">{sampleCases.length} sample cases</span>
                   </div>
                 </div>
 
-                <div className="border-t border-border-hairline pt-4">
-                  <Markdown content={question.description} />
-                </div>
+                <Markdown content={question.description} />
 
                 {sampleCases.length > 0 ? (
-                  <div className="space-y-3 pt-1">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-                      Examples
-                    </h3>
+                  <section className="space-y-3">
+                    <h3 className="text-[15px] font-semibold text-ink">Examples</h3>
                     {sampleCases.map((testCase, index) => (
-                      <div
-                        key={testCase.id || index}
-                        className="space-y-2 rounded-md border border-border-hairline bg-surface-base p-3.5 font-mono text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-sans text-xs font-medium text-text-primary">
-                            Example {index + 1}
-                          </span>
+                      <div key={testCase.id || index} className="rounded-xl bg-white/60 p-4 ring-1 ring-hairline">
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-[13px] font-medium text-ink-secondary">Example {index + 1}</span>
                           <button
                             type="button"
                             onClick={() => {
@@ -816,11 +745,11 @@ export default function Editor() {
                               setCopiedExampleIndex(index);
                               setTimeout(() => setCopiedExampleIndex(null), 1500);
                             }}
-                            className="flex items-center gap-1 font-sans text-[11px] text-text-muted transition-colors hover:text-text-primary"
+                            className="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-ink-muted transition-colors hover:bg-fill hover:text-ink"
                           >
                             {copiedExampleIndex === index ? (
                               <>
-                                <Check className="h-3 w-3 text-status-accepted" />
+                                <Check className="h-3 w-3 text-success" />
                                 Copied
                               </>
                             ) : (
@@ -831,176 +760,123 @@ export default function Editor() {
                             )}
                           </button>
                         </div>
-
-                        <div className="space-y-1 rounded border border-border-hairline bg-surface-elevated/60 p-2.5">
-                          <div>
-                            <span className="select-none text-text-muted">Input: </span>
-                            <span className="font-semibold text-text-primary">{testCase.input}</span>
-                          </div>
-                          <div>
-                            <span className="select-none text-text-muted">Output: </span>
-                            <span className="font-semibold text-status-accepted">
-                              {testCase.expectedOutput}
-                            </span>
-                          </div>
-                        </div>
+                        <dl className="grid grid-cols-[64px_1fr] gap-y-1 font-mono text-[13px]">
+                          <dt className="text-ink-muted">Input</dt>
+                          <dd className="whitespace-pre-wrap text-ink">{testCase.input || "(empty)"}</dd>
+                          <dt className="text-ink-muted">Output</dt>
+                          <dd className="whitespace-pre-wrap font-medium text-ink">{testCase.expectedOutput}</dd>
+                        </dl>
                       </div>
                     ))}
-                  </div>
+                  </section>
                 ) : null}
-              </div>
+
+                {question.timeLimitMs || question.memoryLimitMb ? (
+                  <p className="text-xs text-ink-muted">
+                    Limits: {question.timeLimitMs ? `${question.timeLimitMs / 1000}s per test (C++)` : null}
+                    {question.timeLimitMs && question.memoryLimitMb ? " · " : null}
+                    {question.memoryLimitMb ? `${question.memoryLimitMb} MB memory` : null}
+                  </p>
+                ) : null}
+              </article>
             ) : null}
 
             {activeLeftTab === "hints" ? (
-              <div className="space-y-4">
-                <div>
-                  <h3 className="font-display text-base font-semibold text-text-primary">Hints</h3>
-                  <p className="mt-1 text-xs text-text-muted">
-                    Reveal hints one at a time if you get stuck.
-                  </p>
-                </div>
+              <div className="space-y-3">
+                <p className="text-sm text-ink-secondary">
+                  Stuck? Reveal one hint at a time — try the problem again after each one.
+                </p>
 
-                <div className="space-y-2">
-                  {hints.slice(0, revealedHints).map((hint, index) => (
-                    <div
-                      key={index}
-                      className="space-y-1 rounded-md border border-border-hairline bg-surface-base p-3.5"
-                    >
-                      <p className="font-mono text-[11px] font-medium text-status-warning">
-                        Hint {index + 1}
-                      </p>
-                      <p className="text-xs leading-6 text-text-secondary">{hint}</p>
-                    </div>
-                  ))}
-                </div>
+                {hints.slice(0, revealedHints).map((hint, index) => (
+                  <div key={index} className="rounded-xl bg-sand/30 p-4 ring-1 ring-sand/60 animate-in fade-in slide-in-from-bottom-1 duration-300">
+                    <p className="text-xs font-semibold text-warning">Hint {index + 1}</p>
+                    <p className="mt-1 text-sm leading-6 text-ink">{hint}</p>
+                  </div>
+                ))}
 
                 {hints.length === 0 ? (
-                  <p className="text-xs text-text-muted">No hints for this problem yet.</p>
+                  <EmptyState icon={Lightbulb} title="No hints yet" description="This problem doesn't have hints." />
                 ) : revealedHints < hints.length ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setRevealedHints((value) => value + 1)}
-                  >
+                  <Button onClick={() => setRevealedHints((value) => value + 1)}>
                     <Lightbulb />
-                    {revealedHints === 0 ? "Reveal first hint" : "Reveal next hint"}
+                    {revealedHints === 0 ? "Show a hint" : `Show hint ${revealedHints + 1} of ${hints.length}`}
                   </Button>
                 ) : (
-                  <p className="text-xs text-text-muted">All hints revealed.</p>
-                )}
-              </div>
-            ) : null}
-
-            {activeLeftTab === "submissions" ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-semibold text-text-primary">
-                    Your submissions
-                  </h3>
-                  <span className="text-xs text-text-muted">
-                    {pastSubmissions.length} shown
-                  </span>
-                </div>
-
-                {pastSubmissions.length === 0 ? (
-                  <EmptyState
-                    icon={History}
-                    title="No submissions yet"
-                    description="Submit a solution to see your verdicts and previous code here."
-                    className="bg-surface-base"
-                  />
-                ) : (
-                  <div className="space-y-2">
-                    {pastSubmissions.map((submission) => {
-                      const meta = getStatusMeta(submission.status);
-                      return (
-                        <div
-                          key={submission.id}
-                          className="space-y-2 rounded-md border border-border-hairline bg-surface-base p-3.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Badge variant={meta.tone}>{meta.label}</Badge>
-                              <span className="font-mono text-[10px] uppercase text-text-muted">
-                                {submission.language}
-                              </span>
-                            </div>
-                            <span className="font-mono text-[11px] text-text-muted">
-                              {submission.passedCount}/{submission.totalCount}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2 border-t border-border-hairline pt-2 text-[11px] text-text-muted">
-                            <span title={formatDateTime(submission.createdAt)}>
-                              {formatRelativeTime(submission.createdAt)}
-                            </span>
-                            {submission.code ? (
-                              <button
-                                type="button"
-                                disabled={isRunning || isSubmitting}
-                                onClick={() => {
-                                  persistDraft(code, language);
-                                  setLanguage(submission.language);
-                                  setPreferredLanguage(submission.language);
-                                  setCode(submission.code);
-                                  saveDraft(question.id, submission.language, submission.code);
-                                  setDraftStatus("saved");
-                                  clearEvaluationState();
-                                  toast("Submission loaded into the editor");
-                                }}
-                                className="text-primary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                Load code
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <p className="text-xs text-ink-muted">That's every hint.</p>
                 )}
               </div>
             ) : null}
 
             {activeLeftTab === "editorial" && editorial ? (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
-                    Approach
-                  </p>
-                  <h3 className="mt-1 font-display text-base font-semibold text-text-primary">
-                    {editorial.approach}
-                  </h3>
+                  <p className="text-xs font-medium text-ocean-ink">Approach</p>
+                  <h3 className="mt-1 text-[20px] font-semibold tracking-[-0.02em] text-ink">{editorial.approach}</h3>
                 </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1 rounded-md border border-border-hairline bg-surface-base p-3">
-                    <span className="text-[10px] uppercase tracking-wide text-text-muted">
-                      Time complexity
-                    </span>
-                    <p className="font-mono text-sm font-semibold text-status-accepted">
-                      {editorial.timeComplexity}
-                    </p>
-                  </div>
-                  <div className="space-y-1 rounded-md border border-border-hairline bg-surface-base p-3">
-                    <span className="text-[10px] uppercase tracking-wide text-text-muted">
-                      Space complexity
-                    </span>
-                    <p className="font-mono text-sm font-semibold text-tertiary">
-                      {editorial.spaceComplexity}
-                    </p>
-                  </div>
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] ring-1 ring-hairline">
+                    <span className="text-ink-muted">Time </span>
+                    <span className="font-mono font-medium text-ink">{editorial.timeComplexity}</span>
+                  </span>
+                  <span className="rounded-full bg-white/70 px-3 py-1.5 text-[13px] ring-1 ring-hairline">
+                    <span className="text-ink-muted">Space </span>
+                    <span className="font-mono font-medium text-ink">{editorial.spaceComplexity}</span>
+                  </span>
                 </div>
-
-                <div className="space-y-2 rounded-md border border-border-hairline bg-surface-base p-4">
-                  <h4 className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                    Explanation
-                  </h4>
-                  <p className="whitespace-pre-line text-xs leading-6 text-text-secondary">
-                    {editorial.explanation}
-                  </p>
-                </div>
+                <p className="whitespace-pre-line text-[15px] leading-7 text-ink-secondary">{editorial.explanation}</p>
               </div>
+            ) : null}
+
+            {activeLeftTab === "submissions" ? (
+              pastSubmissions.length === 0 ? (
+                <EmptyState
+                  icon={History}
+                  title="No submissions yet"
+                  description="Your verdicts and past code for this problem will show up here."
+                />
+              ) : (
+                <ul className="divide-y divide-hairline overflow-hidden rounded-xl bg-white/50 ring-1 ring-hairline">
+                  {pastSubmissions.map((submission) => {
+                    const meta = getStatusMeta(submission.status);
+                    return (
+                      <li key={submission.id} className="flex items-center gap-3 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className={cn("text-sm font-semibold", toneTextClass(meta.tone))}>{meta.label}</p>
+                          <p className="mt-0.5 text-xs text-ink-muted">
+                            <span title={formatDateTime(submission.createdAt)}>
+                              {formatRelativeTime(submission.createdAt)}
+                            </span>
+                            {" · "}
+                            {getLanguageLabel(submission.language)}
+                            {" · "}
+                            {submission.passedCount}/{submission.totalCount} passed
+                            {submission.timeMs != null ? ` · ${formatRuntime(submission.timeMs)}` : ""}
+                          </p>
+                        </div>
+                        {submission.code ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isRunning || isSubmitting}
+                            onClick={() => {
+                              persistDraft(code, language);
+                              setLanguage(submission.language);
+                              setPreferredLanguage(submission.language);
+                              setCode(submission.code);
+                              saveDraft(question.id, submission.language, submission.code);
+                              setDraftStatus("saved");
+                              clearEvaluationState();
+                              toast("Loaded into the editor");
+                            }}
+                          >
+                            Open
+                          </Button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
             ) : null}
           </div>
         </section>
@@ -1008,23 +884,27 @@ export default function Editor() {
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize problem and editor panes"
+          aria-label="Resize panels"
           onMouseDown={(event) => {
             event.preventDefault();
             setIsDraggingH(true);
           }}
-          className="z-20 flex w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-border-hairline transition-colors hover:bg-primary-container/40"
+          className="group flex w-3 shrink-0 cursor-col-resize items-center justify-center"
         >
-          <div className="h-8 w-0.5 rounded-full bg-white/20" />
+          <div
+            className={cn(
+              "h-10 w-1 rounded-full bg-ink/10 transition-colors group-hover:bg-ocean/50",
+              isDraggingH && "bg-ocean/60",
+            )}
+          />
         </div>
 
         <section
           ref={rightPaneRef}
-          style={{ width: `${100 - leftPanePercent}%` }}
-          className="relative flex min-w-0 flex-col overflow-hidden bg-surface-base"
+          className="flex min-w-0 flex-1 flex-col"
           aria-label="Code editor"
         >
-          <div className="min-h-0 flex-1 p-2">
+          <div className="min-h-0 flex-1">
             <CodeEditor
               code={code}
               onChange={handleCodeChange}
@@ -1036,27 +916,33 @@ export default function Editor() {
             />
           </div>
 
-          {isConsoleOpen ? (
-            <div
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize console"
-              onMouseDown={(event) => {
-                event.preventDefault();
-                setIsDraggingV(true);
-              }}
-              className="z-20 flex h-1.5 shrink-0 cursor-row-resize items-center justify-center bg-border-hairline transition-colors hover:bg-primary-container/40"
-            >
-              <div className="h-0.5 w-8 rounded-full bg-white/20" />
-            </div>
-          ) : null}
-
           <div
-            style={isConsoleOpen ? { height: `${consoleHeight}px` } : undefined}
-            className="shrink-0 px-2 pb-2"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize console"
+            onMouseDown={(event) => {
+              event.preventDefault();
+              if (isConsoleOpen) setIsDraggingV(true);
+            }}
+            className={cn(
+              "group flex h-3 shrink-0 items-center justify-center",
+              isConsoleOpen && "cursor-row-resize",
+            )}
           >
+            {isConsoleOpen ? (
+              <div
+                className={cn(
+                  "h-1 w-10 rounded-full bg-ink/10 transition-colors group-hover:bg-ocean/50",
+                  isDraggingV && "bg-ocean/60",
+                )}
+              />
+            ) : null}
+          </div>
+
+          <div style={isConsoleOpen ? { height: `${consoleHeight}px` } : undefined} className="shrink-0">
             <ConsolePanel
               testCases={question.testCases ?? []}
+              latestAction={latestAction}
               isRunning={isRunning}
               runResult={runResult}
               isSubmitting={isSubmitting}
@@ -1067,10 +953,23 @@ export default function Editor() {
               onCustomInputsChange={setCustomInputs}
               isOpen={isConsoleOpen}
               onToggleOpen={() => setIsConsoleOpen((value) => !value)}
+              shortcutHint={`${modifier}'`}
             />
           </div>
         </section>
       </div>
     </div>
+  );
+}
+
+function Spinner({ light = false }: { light?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent",
+        light ? "border-white/80" : "border-ink/50",
+      )}
+      aria-hidden="true"
+    />
   );
 }
