@@ -68,11 +68,11 @@ describe("Backend API Integration Tests", () => {
 
     // Verify fetching a single question by valid ID
     it("GET /questions/:id - should return question details with test cases", async () => {
-      const res = await api.get("/questions/sum-two-numbers");
+      const res = await api.get("/questions/two-sum");
 
       expect(res.status).toBe(200);
       expect(res.data.question).toBeDefined();
-      expect(res.data.question.id).toBe("sum-two-numbers");
+      expect(res.data.question.id).toBe("two-sum");
       expect(Array.isArray(res.data.question.testCases)).toBe(true);
     }, 10000);
 
@@ -212,7 +212,7 @@ describe("Backend API Integration Tests", () => {
       const res = await api.post("/submission/run", {
         code: "print('hello')",
         language: "python",
-        questionId: "sum-two-numbers",
+        questionId: "two-sum",
       });
 
       expect(res.status).toBe(401);
@@ -222,7 +222,7 @@ describe("Backend API Integration Tests", () => {
     it("POST /submission/run - should return 400 for missing code or language", async () => {
       const res = await api.post(
         "/submission/run",
-        { questionId: "sum-two-numbers" },
+        { questionId: "two-sum" },
         { headers: { Cookie: authCookie } },
       );
 
@@ -236,7 +236,7 @@ describe("Backend API Integration Tests", () => {
         {
           code: "System.out.println()",
           language: "java",
-          questionId: "sum-two-numbers",
+          questionId: "two-sum",
         },
         { headers: { Cookie: authCookie } },
       );
@@ -250,7 +250,7 @@ describe("Backend API Integration Tests", () => {
       const res = await api.post("/submission/submit", {
         code: "print('test')",
         language: "python",
-        questionId: "sum-two-numbers",
+        questionId: "two-sum",
       });
 
       expect(res.status).toBe(401);

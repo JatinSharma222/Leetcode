@@ -2,6 +2,12 @@ import type { Request, Response } from "express";
 import { prisma } from "@repo/db";
 import { createDedicatedRedisClient, getRedisClient } from "../lib/redis";
 import { listen } from "../lib/pubsub";
+import { runCodeSchema, submitCodeSchema } from "@repo/shared";
+import type { ZodError } from "zod";
+
+function firstIssue(error: ZodError): string {
+  return error.issues[0]?.message || "Invalid request";
+}
 
 export const getSubmissionById = async (req: Request, res: Response) => {
   try {
@@ -407,7 +413,6 @@ export const getSubmissions = async (req: Request, res: Response) => {
 
 export const submitCode = async (req: Request, res: Response) => {
   try {
-    const { code, language, questionId } = req.body;
     const userId = req.user?.userId;
 
     if (!userId) {
@@ -416,32 +421,11 @@ export const submitCode = async (req: Request, res: Response) => {
       });
     }
 
-    const ALLOWED_LANGUAGES = ["cpp", "javascript", "python"];
-
-    if (
-      !code ||
-      typeof code !== "string" ||
-      !language ||
-      typeof language !== "string" ||
-      !questionId ||
-      typeof questionId !== "string"
-    ) {
-      return res.status(400).json({
-        message: "code, language, and questionId are required strings",
-      });
+    const parsed = submitCodeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstIssue(parsed.error) });
     }
-
-    if (!ALLOWED_LANGUAGES.includes(language)) {
-      return res.status(400).json({
-        message: `Unsupported language. Allowed: ${ALLOWED_LANGUAGES.join(", ")}`,
-      });
-    }
-
-    if (code.length > 50000) {
-      return res.status(400).json({
-        message: "Code submission exceeds maximum size limit (50KB)",
-      });
-    }
+    const { code, language, questionId } = parsed.data;
 
     const question = await prisma.question.findUnique({
       where: { id: questionId },
@@ -506,7 +490,6 @@ export const submitCode = async (req: Request, res: Response) => {
 
 export const runCode = async (req: Request, res: Response) => {
   try {
-    const { code, language, questionId, customTestCases } = req.body;
     const userId = req.user?.userId;
 
     if (!userId) {
@@ -515,52 +498,11 @@ export const runCode = async (req: Request, res: Response) => {
       });
     }
 
-    const ALLOWED_LANGUAGES = ["cpp", "javascript", "python"];
-
-    if (
-      !code ||
-      typeof code !== "string" ||
-      !language ||
-      typeof language !== "string" ||
-      !questionId ||
-      typeof questionId !== "string"
-    ) {
-      return res.status(400).json({
-        message: "code, language, and questionId are required strings",
-      });
+    const parsed = runCodeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: firstIssue(parsed.error) });
     }
-
-    if (!ALLOWED_LANGUAGES.includes(language)) {
-      return res.status(400).json({
-        message: `Unsupported language. Allowed: ${ALLOWED_LANGUAGES.join(", ")}`,
-      });
-    }
-
-    if (code.length > 50000) {
-      return res.status(400).json({
-        message: "Code submission exceeds maximum size limit (50KB)",
-      });
-    }
-
-    if (customTestCases) {
-      if (!Array.isArray(customTestCases) || customTestCases.some((c: any) => typeof c !== "string")) {
-        return res.status(400).json({
-          message: "customTestCases must be an array of strings",
-        });
-      }
-
-      if (customTestCases.length > 10) {
-        return res.status(400).json({
-          message: "A maximum of 10 custom test cases can be submitted per run.",
-        });
-      }
-
-      if (customTestCases.some((c: string) => c.length > 10000)) {
-        return res.status(400).json({
-          message: "Each custom test case cannot exceed 10,000 characters.",
-        });
-      }
-    }
+    const { code, language, questionId, customTestCases } = parsed.data;
 
     const question = await prisma.question.findUnique({
       where: { id: questionId },

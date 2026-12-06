@@ -1,3 +1,7 @@
+import type { Language } from "@repo/shared";
+
+export { SUPPORTED_LANGUAGES, isSupportedLanguage, type Language } from "@repo/shared";
+
 export const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
 
 export const WORKER_CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 2);
@@ -13,9 +17,6 @@ export const DOCKER_PIDS_LIMIT = "64";
 /** Cap on captured stdout/stderr per process. */
 export const MAX_OUTPUT_BUFFER_BYTES = 256 * 1024;
 
-export const SUPPORTED_LANGUAGES = ["cpp", "javascript", "python"] as const;
-export type Language = (typeof SUPPORTED_LANGUAGES)[number];
-
 /** Mutable: the worker falls back to un-prefixed image names at startup if needed. */
 export const DOCKER_IMAGE_BY_LANGUAGE: Record<Language, string> = {
   cpp: "leetcode-sandbox-cpp",
@@ -28,7 +29,3 @@ export const EXTENSION_BY_LANGUAGE: Record<Language, string> = {
   javascript: "js",
   python: "py",
 };
-
-export function isSupportedLanguage(language: unknown): language is Language {
-  return typeof language === "string" && (SUPPORTED_LANGUAGES as readonly string[]).includes(language);
-}
