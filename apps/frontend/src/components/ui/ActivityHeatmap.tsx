@@ -6,10 +6,9 @@ interface ActivityHeatmapProps {
   activity: Record<string, number>;
   totalSubmissions?: number;
   activeDays?: number;
-  currentStreak?: number;
 }
 
-const COLOR_LEVELS = ["#1b1b1f", "#35151e", "#68001a", "#9e1b32", "#e11d48"];
+const COLOR_LEVELS = ["rgba(36, 57, 91, 0.07)", "#CDE8EE", "#7FC8D6", "#4379A2", "#24395B"];
 
 function toDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -19,7 +18,6 @@ export default function ActivityHeatmap({
   activity,
   totalSubmissions = 0,
   activeDays = 0,
-  currentStreak = 0,
 }: ActivityHeatmapProps) {
   const { grid, months } = useMemo(() => {
     const today = new Date();
@@ -71,28 +69,13 @@ export default function ActivityHeatmap({
 
   return (
     <Card>
-      <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <CardTitle>Activity</CardTitle>
-          <p className="text-xs text-text-muted">Submissions over the last 12 months</p>
-        </div>
-
-        <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-text-muted">Submissions</dt>
-            <dd className="font-mono font-semibold text-text-primary">{totalSubmissions}</dd>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-text-muted">Active days</dt>
-            <dd className="font-mono font-semibold text-text-primary">{activeDays}</dd>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <dt className="text-text-muted">Streak</dt>
-            <dd className="font-mono font-semibold text-status-warning">
-              {currentStreak} {currentStreak === 1 ? "day" : "days"}
-            </dd>
-          </div>
-        </dl>
+      <CardHeader className="gap-1 pb-4 sm:flex-row sm:items-baseline sm:justify-between">
+        <CardTitle>Activity</CardTitle>
+        <p className="text-[13px] text-ink-muted">
+          {totalSubmissions === 0
+            ? "Your submissions will appear here."
+            : `${totalSubmissions} ${totalSubmissions === 1 ? "submission" : "submissions"} across ${activeDays} active ${activeDays === 1 ? "day" : "days"}`}
+        </p>
       </CardHeader>
 
       <CardContent>
@@ -100,7 +83,7 @@ export default function ActivityHeatmap({
           <div className="min-w-[760px]">
             <svg
               viewBox="0 0 832 126"
-              className="h-auto w-full text-text-muted"
+              className="h-auto w-full text-ink-muted"
               role="img"
               aria-label={`Activity heatmap with ${totalSubmissions} submissions across ${activeDays} active days`}
             >
@@ -111,7 +94,7 @@ export default function ActivityHeatmap({
                   y={10}
                   fill="currentColor"
                   fontSize="10"
-                  fontFamily="var(--font-mono)"
+                  fontFamily="var(--font-sans)"
                 >
                   {month.label}
                 </text>
@@ -126,9 +109,9 @@ export default function ActivityHeatmap({
                       y={20 + dayIndex * 15}
                       width="11.5"
                       height="11.5"
-                      rx="2"
+                      rx="3"
                       fill={COLOR_LEVELS[cell.level]}
-                      className="transition-colors hover:stroke-white/50 hover:stroke-[1.5]"
+                      className="transition-opacity hover:opacity-70"
                     >
                       <title>
                         {cell.count} {cell.count === 1 ? "submission" : "submissions"} on {cell.date}
@@ -141,23 +124,12 @@ export default function ActivityHeatmap({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-[11px] text-text-muted">
-          <span>
-            {totalSubmissions === 0
-              ? "No submissions yet. Solve a problem to start your activity history."
-              : `${totalSubmissions} total ${totalSubmissions === 1 ? "submission" : "submissions"} recorded`}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <span>Less</span>
-            {COLOR_LEVELS.map((color) => (
-              <span
-                key={color}
-                className="h-2.5 w-2.5 rounded-[2px]"
-                style={{ backgroundColor: color }}
-              />
-            ))}
-            <span>More</span>
-          </div>
+        <div className="flex items-center justify-end gap-1.5 pt-3 text-xs text-ink-muted">
+          <span>Less</span>
+          {COLOR_LEVELS.map((color) => (
+            <span key={color} className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: color }} />
+          ))}
+          <span>More</span>
         </div>
       </CardContent>
     </Card>
