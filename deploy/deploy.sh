@@ -29,6 +29,11 @@ docker compose up -d --wait --remove-orphans
 sed -i '/^IMAGE_PREFIX=/d; /^IMAGE_TAG=/d' .env
 printf 'IMAGE_PREFIX=%s\nIMAGE_TAG=%s\n' "$IMAGE_PREFIX" "$IMAGE_TAG" >> .env
 
+echo "==> Scheduling the nightly demo reset"
+# 22:30 UTC = 4:00 AM IST. Only touches the demo accounts in seed-demo.ts.
+demo_reset='30 22 * * * cd /srv/judge && docker compose run --rm -T migrate bun prisma/seed-demo.ts > demo-reset.log 2>&1 # judge-demo-reset'
+{ crontab -l 2>/dev/null | grep -v '# judge-demo-reset$' || true; echo "$demo_reset"; } | crontab -
+
 echo "==> Cleaning up"
 # Only app/web images carry this label. A plain `prune -a` would also delete
 # the sandbox images, which have no containers between submissions.
