@@ -1,0 +1,19 @@
+{$DOMAIN} {
+	# API. The /auth and /submissions pages do not match these paths, so
+	# refreshing them still loads the app.
+	@api path /auth/* /submission/* /questions /questions/* /health
+	handle @api {
+		reverse_proxy backend:3001
+	}
+
+	# Frontend. Compression stays out of the API block so live verdicts (SSE)
+	# are never buffered.
+	handle {
+		root * /srv
+		encode zstd gzip
+		try_files {path} /index.html
+		# Revalidate so a deploy shows up on the next page load
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
