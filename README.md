@@ -29,7 +29,7 @@ The system has four parts:
 | Part | What it does |
 | :--- | :--- |
 | **Browser** | React app with the code editor |
-| **Server** | Nginx in front of the Express API. The API handles login, problems and submissions. It never runs user code. |
+| **Server** | Caddy in front of the Express API. The API handles login, problems and submissions. It never runs user code. |
 | **Job Queue** (Redis) | Holds waiting jobs and carries live progress updates back to the API |
 | **Judge Workers** | Take jobs from the queue, run the tests in a sandbox, and save the verdict. You can run as many as you need. |
 
@@ -99,7 +99,7 @@ C++ is compiled once per submission in a separate container, not once per test. 
 │   └── shared/       # Languages, request schemas, queue job contract
 ├── docs/             # Diagrams
 ├── docker-compose.yml   # PostgreSQL + Redis
-└── DEPLOYMENT.md        # Production setup (EC2 + Nginx)
+└── deploy/              # Production setup (EC2 + Caddy)
 ```
 
 ---
@@ -150,7 +150,7 @@ To run a single app: `bun run dev:frontend`, `bun run dev:backend`, or `bun run 
 | `JWT_SECRET` | Secret for signing login tokens (32+ chars) |
 | `PORT` | Backend port (default `3001`) |
 | `CORS_ORIGIN` | Extra allowed origins, comma-separated (localhost is always allowed) |
-| `TRUST_PROXY` | Proxy hops to trust for client IPs (default `1`, matters behind Nginx) |
+| `TRUST_PROXY` | Proxy hops to trust for client IPs (default `1`, matters behind Caddy) |
 | `WORKER_CONCURRENCY` | Jobs each worker runs in parallel (default `2`) |
 | `SUBMISSION_RATE_LIMIT_MAX` / `_WINDOW_SECONDS` | Submission rate limit (optional) |
 
@@ -202,4 +202,4 @@ cd apps/backend && NODE_ENV=test bun test   # API tests (needs Postgres + Redis 
 
 ## Deployment
 
-The app runs on a single server: Nginx with HTTPS in front of the frontend and API, PostgreSQL and Redis in Docker, and the worker talking to the host's Docker daemon. The worker needs real Docker access, so it can't run on serverless platforms. See **[DEPLOYMENT.md](DEPLOYMENT.md)** for the full guide.
+The app runs on a single server with `docker-compose.prod.yml`: Caddy serves the frontend and HTTPS in front of the API, with PostgreSQL, Redis and the worker alongside it. The worker needs access to the host's Docker daemon, so it can't run on serverless platforms. A manual GitHub Actions workflow builds the images and deploys them over SSH. See [`deploy/`](deploy) and the [workflow](.github/workflows/deploy.yml).
