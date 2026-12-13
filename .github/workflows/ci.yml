@@ -1,0 +1,89 @@
+name: CI
+
+# Checks only. This workflow never builds release images, pushes anything or
+# touches the server: deploying stays a manual run of the Deploy workflow.
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-unit:
+    name: Typecheck + worker unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+        working-directory: apps/worker
+
+  backend:
+    name: Backend integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: leetcode
+          POSTGRES_PASSWORD: leetcode
+          POSTGRES_DB: leetcode
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U leetcode"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://leetcode:leetcode@localhost:5432/leetcode
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - name: Generate Prisma client and migrate
+        working-directory: packages/db
+        run: |
+          bunx prisma generate
+          bunx prisma migrate deploy
+      - run: bun run db:seed
+      - run: bun test
+        working-directory: apps/backend
+
+  sandbox:
+    name: Problems in the real sandbox
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - name: Build sandbox images
+        run: bash apps/worker/docker/build-images.sh
+      - name: Run reference solutions and starter stubs
+        run: bun run problems:verify
