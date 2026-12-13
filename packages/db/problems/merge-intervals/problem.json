@@ -1,0 +1,19 @@
+{
+  "title": "Merge Intervals",
+  "difficulty": "Medium",
+  "category": "Intervals & Sorting",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Overlaps are easy to spot once intervals are in order. What should you sort by?",
+    "After sorting by start, an interval overlaps the previous merged one exactly when its start is <= that interval's end.",
+    "When they overlap, extend the end to the larger of the two ends; otherwise start a new merged interval."
+  ],
+  "editorial": {
+    "approach": "Sort by Start, Then Sweep",
+    "timeComplexity": "O(N log N)",
+    "spaceComplexity": "O(N)",
+    "explanation": "Sort the intervals by start. Walk through them, keeping a list of merged intervals. If the current interval starts at or before the end of the last merged one, they overlap (touching counts), so set that end to max(end, current end). Otherwise append the current interval. Sorting dominates the running time."
+  }
+}

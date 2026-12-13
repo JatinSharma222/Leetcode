@@ -1,0 +1,19 @@
+{
+  "title": "Number of Islands",
+  "difficulty": "Medium",
+  "category": "Graphs & BFS",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Every time you find a land cell you haven't visited yet, you've found a new island.",
+    "From that cell, visit all land connected to it (up, down, left, right) and mark it, so it is never counted again.",
+    "One island can contain tens of thousands of cells. Recursive DFS can overflow the stack, especially in Python; an explicit queue (BFS) or stack is safer."
+  ],
+  "editorial": {
+    "approach": "Flood Fill with Breadth-First Search",
+    "timeComplexity": "O(R × C)",
+    "spaceComplexity": "O(R × C)",
+    "explanation": "Scan the grid. When you reach an unvisited '1', increment the count and run a BFS from it with a queue, marking every connected land cell as visited. Each cell is visited at most once, so the whole scan is linear in the grid size. Using a queue instead of recursion avoids stack overflows on large, winding islands."
+  }
+}

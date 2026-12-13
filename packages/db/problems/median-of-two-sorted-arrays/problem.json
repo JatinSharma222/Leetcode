@@ -1,0 +1,19 @@
+{
+  "title": "Median of Two Sorted Arrays",
+  "difficulty": "Hard",
+  "category": "Binary Search",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "float",
+  "hints": [
+    "Merging both arrays and taking the middle works in O(m + n). The real challenge is O(log(min(m, n))).",
+    "Split both arrays so that the left halves together hold exactly half of all the elements. The median sits at that boundary.",
+    "Binary search the split position in the shorter array. A split is correct when the largest value on the left of each array is <= the smallest value on the right of the other."
+  ],
+  "editorial": {
+    "approach": "Binary Search on the Partition",
+    "timeComplexity": "O(log(min(M, N)))",
+    "spaceComplexity": "O(1)",
+    "explanation": "Let A be the shorter array. Choose i elements from A and j = (m + n + 1) / 2 - i from B for the left half. The partition is valid when A[i-1] <= B[j] and B[j-1] <= A[i] (treating out-of-range values as -infinity / +infinity). If A[i-1] > B[j], move i left; otherwise move it right. At the valid partition, the median is max(A[i-1], B[j-1]) for an odd total, or the average of that and min(A[i], B[j]) for an even total."
+  }
+}

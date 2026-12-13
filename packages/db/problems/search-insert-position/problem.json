@@ -1,0 +1,19 @@
+{
+  "title": "Search Insert Position",
+  "difficulty": "Easy",
+  "category": "Binary Search",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "The array is sorted, so you can discard half of the remaining range with every comparison.",
+    "Keep a range [lo, hi) that must contain the answer. Compare nums[mid] with target to decide which half to keep.",
+    "When the loop ends, lo is the first index whose value is not less than target: that is both the match and the insert position."
+  ],
+  "editorial": {
+    "approach": "Binary Search for the Lower Bound",
+    "timeComplexity": "O(log N)",
+    "spaceComplexity": "O(1)",
+    "explanation": "Search for the first index i with nums[i] >= target. Start with lo = 0 and hi = n. While lo < hi, take mid = (lo + hi) / 2: if nums[mid] < target the answer is to the right, so lo = mid + 1; otherwise hi = mid. lo is the answer, and it equals n when target is larger than every element."
+  }
+}

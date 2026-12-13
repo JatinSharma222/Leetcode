@@ -1,0 +1,19 @@
+{
+  "title": "Longest Increasing Subsequence",
+  "difficulty": "Medium",
+  "category": "Dynamic Programming & Binary Search",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "checker": "exact",
+  "hints": [
+    "Start with O(n^2): let dp[i] be the length of the longest increasing subsequence ending at index i.",
+    "The hidden tests have 10,000 numbers, which is too many for O(n^2) in Python. Can you keep less information?",
+    "Keep tails[k] = the smallest possible last value of an increasing subsequence of length k + 1. tails stays sorted, so each number can find its place with binary search."
+  ],
+  "editorial": {
+    "approach": "Patience Sorting with Binary Search",
+    "timeComplexity": "O(N log N)",
+    "spaceComplexity": "O(N)",
+    "explanation": "Maintain an array tails where tails[k] is the smallest tail of any strictly increasing subsequence of length k + 1. For each number x, binary search for the first tail >= x. If there is none, x extends the longest subsequence, so append it; otherwise replace that tail with x, which keeps future options open. tails is always sorted, and its length is the answer. Note that tails is not itself a valid subsequence; only its length is meaningful."
+  }
+}
