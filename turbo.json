@@ -18,6 +18,9 @@
     },
     "lint": {
       "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^db:generate", "db:generate"]
     }
   }
 }
