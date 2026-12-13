@@ -87,3 +87,5 @@ jobs:
         run: bash apps/worker/docker/build-images.sh
       - name: Run reference solutions and starter stubs
         run: bun run problems:verify
+      - name: Run hostile programs and check they are contained
+        run: bun run sandbox:attacks

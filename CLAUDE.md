@@ -17,6 +17,8 @@ bun run db:seed                                       # sync packages/db/problem
 bun run db:seed:demo                                  # dev only: demo users (password123) + submissions of every verdict
 bun run db:generate                                   # regenerate Prisma client into packages/db/generated/prisma
 bun run problems:verify [id ...]                      # run reference solutions + starter stubs in the sandbox
+bun run sandbox:attacks [name ...]                    # hostile programs (escapes, fork/memory bombs) must be contained
+bun run load-test [--count N]                         # burst of submissions via the API; needs backend+worker, db:seed:demo, high SUBMISSION_RATE_LIMIT_MAX
 
 bun run dev                                           # all apps (turbo, runs db:generate first)
 bun run dev:backend | dev:worker | dev:frontend       # one app

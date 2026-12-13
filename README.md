@@ -83,6 +83,23 @@ Submitted code is untrusted, so each job runs in its own throwaway container wit
 | No privileges | `--cap-drop=ALL`, `--security-opt=no-new-privileges` |
 | File handle cap | `--ulimit nofile=256:256` |
 
+`bun run sandbox:attacks` runs hostile programs through the real sandbox on every CI run, and checks that each one is contained:
+
+| Attack | Result |
+| :--- | :--- |
+| Connect out over TCP or HTTP | Blocked: no network |
+| Write to `/`, `/tmp`, the home folder, its own source or `/etc/passwd` | Blocked: read-only filesystem and mounts |
+| Look for the host's secrets (`DATABASE_URL`, `JWT_SECRET`) or the Docker socket | Not present |
+| Become root (`setuid(0)`) | Blocked: runs as an unprivileged user, no capabilities |
+| Start 200 threads, or open 1,000 files | Stopped at the process and file limits |
+| `#include` a device file to hang the compiler | Compile error |
+| Infinite loop, sleeping forever, or flooding stdout | Time Limit Exceeded, output capped at 256 KB |
+| Fork bomb | Contained by the process limit, then killed |
+| Allocate memory until something breaks | Memory Limit Exceeded |
+| Leave a process running after exiting | Container removed anyway |
+
+After every attack the script checks that the container is gone. At the end it checks that the judge still accepts a normal program.
+
 C++ is compiled once per submission in a separate container, not once per test. Runtime and peak memory are measured *inside* the container, so Docker overhead doesn't count against your code. Containers that time out or run out of memory are force-removed.
 
 ---
@@ -220,6 +237,7 @@ To run a single app: `bun run dev:frontend`, `bun run dev:backend`, or `bun run 
 | `bun run db:seed:demo` | Add demo users and submissions (development only) |
 | `bun run db:studio` | Open Prisma Studio |
 | `bun run problems:verify` | Check every problem's reference solution and starter code in the sandbox |
+| `bun run sandbox:attacks` | Run hostile programs through the sandbox and check each is contained |
 | `bun run load-test` | Send a burst of submissions through the API and report throughput and latency |
 
 ---
@@ -252,6 +270,7 @@ bun run typecheck                           # TypeScript across every workspace
 cd apps/worker && bun test                  # verdict logic and checkers (no Docker needed)
 cd apps/backend && NODE_ENV=test bun test   # API tests (needs Postgres + Redis + seeded data)
 bun run problems:verify                     # every problem in the real sandbox (needs the images)
+bun run sandbox:attacks                     # hostile programs must be contained (needs the images)
 ```
 
 CI runs all of these on every push. Deploying is a separate, manual workflow.

@@ -10,6 +10,7 @@
     "start": "bun run dist/index.js",
     "problems:verify": "bun run scripts/verify-problems.ts",
     "load-test": "bun run scripts/load-test.ts",
+    "sandbox:attacks": "bun run scripts/sandbox-attacks.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
