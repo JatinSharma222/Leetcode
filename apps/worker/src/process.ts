@@ -15,6 +15,20 @@ export interface RunResult {
 }
 
 /**
+ * Appends a chunk of process output without letting the buffer grow past
+ * `limit`. A pipe can deliver one very large chunk, so the chunk itself is
+ * cut to fit instead of only checking the length before appending.
+ */
+export function appendCapped(buffer: string, chunk: string, notice: string, limit = MAX_OUTPUT_BUFFER_BYTES): string {
+  if (buffer.length >= limit) return buffer;
+  const next = buffer + chunk;
+  return next.length < limit ? next : next.slice(0, limit) + notice;
+}
+
+const STDOUT_NOTICE = "\n[Output truncated: exceeded 256KB buffer limit]";
+const STDERR_NOTICE = "\n[Stderr truncated: exceeded 256KB buffer limit]";
+
+/**
  * Spawns a process, feeds it stdin, and collects capped stdout/stderr.
  * The process is SIGKILLed once `timeoutMs` elapses.
  */
@@ -54,24 +68,14 @@ export function runProcess(
 
     if (proc.stdout) {
       proc.stdout.on("data", (chunk) => {
-        if (output.length < MAX_OUTPUT_BUFFER_BYTES) {
-          output += chunk.toString();
-          if (output.length >= MAX_OUTPUT_BUFFER_BYTES) {
-            output += "\n[Output truncated: exceeded 256KB buffer limit]";
-          }
-        }
+        output = appendCapped(output, chunk.toString(), STDOUT_NOTICE);
       });
       proc.stdout.on("error", () => {});
     }
 
     if (proc.stderr) {
       proc.stderr.on("data", (chunk) => {
-        if (error.length < MAX_OUTPUT_BUFFER_BYTES) {
-          error += chunk.toString();
-          if (error.length >= MAX_OUTPUT_BUFFER_BYTES) {
-            error += "\n[Stderr truncated: exceeded 256KB buffer limit]";
-          }
-        }
+        error = appendCapped(error, chunk.toString(), STDERR_NOTICE);
       });
       proc.stderr.on("error", () => {});
     }

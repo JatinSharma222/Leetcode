@@ -177,8 +177,9 @@ int main() {
     name: "output-flood",
     language: "python",
     check: (verdict, output) => {
-      // The cap stops collecting at a chunk boundary, then adds a truncation notice.
-      if (output.length > MAX_OUTPUT_BUFFER_BYTES + 128 * 1024) return `captured ${output.length} bytes of output`;
+      // Exactly the cap, plus the one-line truncation notice.
+      const kept = output.split("\n[Output truncated")[0]!.length;
+      if (kept > MAX_OUTPUT_BUFFER_BYTES) return `captured ${kept} bytes of output (cap ${MAX_OUTPUT_BUFFER_BYTES})`;
       return verdictIn("TLE")(verdict);
     },
     code: `
