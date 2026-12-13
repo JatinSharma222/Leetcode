@@ -10,6 +10,16 @@ User code never runs on the API server. It goes through a Redis job queue to sep
 
 **Languages:** C++ · Python · JavaScript
 
+![Solving a problem in the editor](docs/recording.gif)
+
+---
+
+## Screenshots
+
+| Problems and progress | Submission history and detail |
+| :---: | :---: |
+| ![Problem list with solved stats](docs/problem-list.png) | ![Submissions list with an accepted C++ submission open](docs/submission.png) |
+
 ---
 
 ## Features
