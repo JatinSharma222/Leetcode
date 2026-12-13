@@ -9,6 +9,7 @@
     "build": "bun build index.ts --outdir dist --target bun",
     "start": "bun run dist/index.js",
     "problems:verify": "bun run scripts/verify-problems.ts",
+    "load-test": "bun run scripts/load-test.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

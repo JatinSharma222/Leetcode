@@ -19,7 +19,8 @@
     "db:studio": "bun run --cwd packages/db db:studio",
     "db:seed": "bun run --cwd packages/db db:seed",
     "db:seed:demo": "bun run --cwd packages/db db:seed:demo",
-    "problems:verify": "bun run --cwd apps/worker problems:verify"
+    "problems:verify": "bun run --cwd apps/worker problems:verify",
+    "load-test": "bun run --cwd apps/worker load-test"
   },
   "devDependencies": {
     "turbo": "^2.5.0",
