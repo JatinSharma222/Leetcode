@@ -1,5 +1,9 @@
 # Distributed Online Judge
 
+[![CI](https://github.com/JatinSharma222/Leetcode/actions/workflows/ci.yml/badge.svg)](https://github.com/JatinSharma222/Leetcode/actions/workflows/ci.yml)
+
+**Live demo: [judge.jatin-sharma.tech](https://judge.jatin-sharma.tech)**. Sign in as `demo` / `password123` (the demo accounts reset every night).
+
 A LeetCode-style platform for solving coding problems in the browser. You write code in a full editor, run it against sample cases, and submit it to be judged against every hidden test. Verdicts stream back live while the tests run.
 
 User code never runs on the API server. It goes through a Redis job queue to separate judge workers, which run each submission inside a locked-down Docker sandbox.
@@ -70,6 +74,25 @@ Submitted code is untrusted, so each job runs in its own throwaway container wit
 | File handle cap | `--ulimit nofile=256:256` |
 
 C++ is compiled once per submission in a separate container, not once per test. Runtime and peak memory are measured *inside* the container, so Docker overhead doesn't count against your code. Containers that time out or run out of memory are force-removed.
+
+---
+
+## Design decisions
+
+- **A Redis list with leases, not pub/sub, for jobs.** Pub/sub drops a message if no worker is listening. Workers instead claim jobs with `BLMOVE` into a processing list and renew a lease while judging. A sweeper requeues jobs whose lease ran out, so a crashed worker never loses a submission. After a few failed attempts a job is marked `InternalError` instead of looping forever.
+- **Runs and submits share one queue.** Both are cheap to enqueue and expensive to judge, so one FIFO keeps ordering fair. A *Run* holds the HTTP request open and waits for its result on a pub/sub channel. It subscribes before enqueueing, so the result can't arrive before anyone is listening.
+- **Subscribe before reading state.** The live-verdict stream subscribes to progress events *before* it reads the submission from the database. A submission that finishes between the two steps is still seen.
+- **One container per submission, measured from inside.** Starting a container costs far more than running a test, so each submission gets one container and every test runs in it with `docker exec`. BusyBox `time` reports runtime and peak memory from inside the sandbox, so container start-up never counts against the user's code.
+- **Stop at the first hard failure.** After a time-limit, memory-limit or runtime error the remaining tests can't change the verdict, so judging stops there and frees the worker.
+- **Kill the container, not the exec.** Killing a timed-out `docker exec` leaves the process running inside the container, so timed-out and out-of-memory containers are removed instead.
+
+---
+
+## Limitations
+
+- **One server.** Everything runs on a single small EC2 instance. Workers scale horizontally in design, but the live demo runs one.
+- **The worker can reach the Docker daemon.** It starts sandboxes through the host's Docker socket. User code is locked down, but a bug in the worker itself would have host-level access.
+- **No database backups.** The demo data is reset nightly, so losing it is cheap.
 
 ---
 
@@ -194,9 +217,13 @@ bun run db:seed
 ## Testing
 
 ```bash
+bun run typecheck                           # TypeScript across every workspace
 cd apps/worker && bun test                  # verdict logic and checkers (no Docker needed)
 cd apps/backend && NODE_ENV=test bun test   # API tests (needs Postgres + Redis + seeded data)
+bun run problems:verify                     # every problem in the real sandbox (needs the images)
 ```
+
+CI runs all of these on every push. Deploying is a separate, manual workflow.
 
 ---
 
