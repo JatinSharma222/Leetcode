@@ -31,6 +31,7 @@ User code never runs on the API server. It goes through a Redis job queue to sep
 - **Fair limits:** time limits scale per language (Python gets more time than C++).
 - **Fault tolerant:** if a worker crashes mid-job, the job is picked up again automatically.
 - **Submission history and stats** per user, plus hints and editorials for each problem.
+- **Leaderboard and profiles:** users are ranked by problems solved, with ties going to whoever got there first. Each profile shows rank, progress, recently solved problems and activity, but never anyone's code.
 
 ---
 
