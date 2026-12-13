@@ -88,6 +88,26 @@ C++ is compiled once per submission in a separate container, not once per test. 
 
 ---
 
+## Performance & reliability
+
+`bun run load-test` sends a burst of submissions through the real API: reference solutions spread over every problem and language, from 8 users. It follows each submission to its verdict over the live stream. Latency is measured from the submit request to the final verdict, so it includes time spent waiting in the queue.
+
+120 submissions per run, on an Apple M4 laptop (10 cores, Docker Desktop). Each sandbox is capped at 0.5 CPU.
+
+| Workers × jobs each | Throughput | p50 latency | p95 latency | Accepted |
+| :--- | ---: | ---: | ---: | ---: |
+| 1 × 1 | 121 verdicts/min | 29.3 s | 56.3 s | 120 / 120 |
+| 1 × 2 | 206 verdicts/min | 17.4 s | 32.8 s | 120 / 120 |
+| 1 × 4 | 267 verdicts/min | 13.2 s | 25.2 s | 120 / 120 |
+| 2 × 2 | 263 verdicts/min | 13.6 s | 25.4 s | 120 / 120 |
+| 2 × 4 | 321 verdicts/min | 11.2 s | 20.8 s | 120 / 120 |
+
+Latency here is mostly time spent queueing behind the rest of the burst. Adding workers shortens the queue. On an idle judge, a single Python submission returns its verdict in about 0.4 s.
+
+**Crash test.** With two workers running a 60-submission burst, one was killed with `kill -9` mid-run. Its two in-flight jobs were requeued once their leases expired, and all 60 submissions were still Accepted. None were left in `Processing`. The slowest one finished in 58 s, which is the 30 s lease plus up to 15 s for the sweep, then judging.
+
+---
+
 ## Limitations
 
 - **One server.** Everything runs on a single small EC2 instance. Workers scale horizontally in design, but the live demo runs one.
@@ -190,6 +210,7 @@ To run a single app: `bun run dev:frontend`, `bun run dev:backend`, or `bun run 
 | `bun run db:seed:demo` | Add demo users and submissions (development only) |
 | `bun run db:studio` | Open Prisma Studio |
 | `bun run problems:verify` | Check every problem's reference solution and starter code in the sandbox |
+| `bun run load-test` | Send a burst of submissions through the API and report throughput and latency |
 
 ---
 
