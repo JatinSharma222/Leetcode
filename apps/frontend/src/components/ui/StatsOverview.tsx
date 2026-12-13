@@ -6,6 +6,8 @@ import { DIFFICULTY_META } from "@/lib/ui";
 interface StatsOverviewProps {
   stats: UserStats | null;
   loading?: boolean;
+  /** Accessible name for the card, e.g. "alice's progress" on a profile. */
+  label?: string;
 }
 
 function ProgressRing({ value, total }: { value: number; total: number }) {
@@ -59,7 +61,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function StatsOverview({ stats, loading = false }: StatsOverviewProps) {
+export default function StatsOverview({ stats, loading = false, label = "Your progress" }: StatsOverviewProps) {
   if (loading || !stats) {
     return (
       <Card className="flex flex-col gap-8 p-6 sm:flex-row sm:items-center">
@@ -77,7 +79,7 @@ export default function StatsOverview({ stats, loading = false }: StatsOverviewP
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   return (
-    <Card aria-label="Your progress" className="flex flex-col gap-8 p-6 md:flex-row md:items-center">
+    <Card aria-label={label} className="flex flex-col gap-8 p-6 md:flex-row md:items-center">
       <ProgressRing value={stats.solvedCount} total={stats.totalQuestions} />
 
       <div className="w-full max-w-md flex-1 space-y-3">

@@ -7,6 +7,8 @@ import type {
   RunResultResponse,
   SubmissionStreamEvent,
   UserStats,
+  LeaderboardResult,
+  UserProfile,
 } from "./types";
 import { scopedStorageKey } from "./storage";
 
@@ -284,6 +286,32 @@ export async function fetchUserSubmissions(params?: {
 export async function fetchSubmissionStats(): Promise<UserStats> {
   const data = await apiFetch("/submission/stats", {}, true);
   return data?.stats as UserStats;
+}
+
+// ── Users ────────────────────────────────────────────────────────────────
+
+export async function fetchLeaderboard(params?: { page?: number; limit?: number }): Promise<LeaderboardResult> {
+  const searchParams = new URLSearchParams();
+  if (params?.page) searchParams.set("page", params.page.toString());
+  if (params?.limit) searchParams.set("limit", params.limit.toString());
+  const query = searchParams.toString();
+  const data = await apiFetch(query ? `/users?${query}` : "/users", {}, true);
+  return {
+    users: data?.users ?? [],
+    me: data?.me ?? null,
+    totalQuestions: data?.totalQuestions ?? 0,
+    pagination: data?.pagination ?? { page: 1, limit: 25, total: 0, totalPages: 1 },
+  };
+}
+
+export async function fetchUserProfile(username: string): Promise<UserProfile | null> {
+  try {
+    const data = await apiFetch(`/users/${encodeURIComponent(username)}`, {}, true);
+    return data?.profile ?? null;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function runCodeAPI(payload: {

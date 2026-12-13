@@ -176,3 +176,36 @@ export interface UserStats {
   languageCounts: Record<string, number>;
   recentSubmissions: number;
 }
+
+export interface LeaderboardEntry {
+  rank: number;
+  username: string;
+  solved: number;
+  difficulty: Record<DifficultyLevel, number>;
+  submissions: number;
+  acceptanceRate: number;
+}
+
+export interface LeaderboardResult {
+  users: LeaderboardEntry[];
+  /** The signed-in user's own row, or null if they haven't solved anything yet. */
+  me: LeaderboardEntry | null;
+  totalQuestions: number;
+  pagination: PaginationMetadata;
+}
+
+export interface SolvedProblem {
+  questionId: string;
+  title: string;
+  difficulty: DifficultyLevel;
+  language: string;
+  solvedAt: string;
+}
+
+export interface UserProfile {
+  username: string;
+  /** Leaderboard position, or null if they haven't solved anything yet. */
+  rank: number | null;
+  stats: UserStats;
+  recentSolved: SolvedProblem[];
+}

@@ -7,6 +7,8 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import Auth from "./screens/Auth";
 import Dashboard from "./screens/Dashboard";
 import Editor from "./screens/Editor";
+import Leaderboard from "./screens/Leaderboard";
+import Profile from "./screens/Profile";
 import Submissions from "./screens/Submissions";
 import NotFound from "./screens/NotFound";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -90,6 +92,24 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <Submissions />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/leaderboard"
+              element={
+                <ProtectedRoute>
+                  <Leaderboard />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/u/:username"
+              element={
+                <ProtectedRoute>
+                  <Profile />
                 </ProtectedRoute>
               }
             />

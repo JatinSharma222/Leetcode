@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, UserRound, X } from "lucide-react";
 
 import AtelierLogo from "./AtelierLogo";
 import { useAuth } from "@/context/AuthContext";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { to: "/", label: "Problems" },
   { to: "/submissions", label: "Submissions" },
+  { to: "/leaderboard", label: "Leaderboard" },
 ] as const;
 
 export default function Navbar() {
@@ -24,10 +25,11 @@ export default function Navbar() {
 
   const username = user?.username || getSavedUsername() || "Developer";
 
-  const isActive = (path: string) =>
-    path === "/"
-      ? location.pathname === "/" || location.pathname.startsWith("/problem")
-      : location.pathname === path;
+  const isActive = (path: string) => {
+    if (path === "/") return location.pathname === "/" || location.pathname.startsWith("/problem");
+    if (path === "/leaderboard") return location.pathname === path || location.pathname.startsWith("/u/");
+    return location.pathname === path;
+  };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -130,6 +132,14 @@ export default function Navbar() {
                     <p className="text-xs text-ink-muted">Signed in</p>
                   </div>
                   <div className="mx-2 my-1 h-px bg-hairline" />
+                  <Link
+                    to={`/u/${encodeURIComponent(username)}`}
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-ink-secondary transition-colors hover:bg-fill hover:text-ink"
+                  >
+                    <UserRound className="h-4 w-4" />
+                    Your profile
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"
