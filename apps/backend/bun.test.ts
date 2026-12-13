@@ -303,4 +303,82 @@ describe("Backend API Integration Tests", () => {
       expect(res.status).toBe(404);
     });
   });
+
+  describe("Users & Leaderboard Endpoints", () => {
+    const createdSubmissionIds: string[] = [];
+
+    afterAll(async () => {
+      // Submissions must go before the outer afterAll deletes the test user.
+      await prisma.submission.deleteMany({ where: { id: { in: createdSubmissionIds } } });
+    });
+
+    it("GET /users - should reject unauthenticated requests", async () => {
+      const res = await api.get("/users");
+      expect(res.status).toBe(401);
+    });
+
+    it("GET /users/:username - should reject unauthenticated requests", async () => {
+      const res = await api.get(`/users/${testUser.username}`);
+      expect(res.status).toBe(401);
+    });
+
+    it("GET /users/:username - should return 404 for an unknown user", async () => {
+      const res = await api.get("/users/no-such-user-anywhere", { headers: { Cookie: authCookie } });
+      expect(res.status).toBe(404);
+    });
+
+    it("GET /users/:username - should return an unranked profile before anything is solved", async () => {
+      const res = await api.get(`/users/${testUser.username}`, { headers: { Cookie: authCookie } });
+
+      expect(res.status).toBe(200);
+      expect(res.data.profile.username).toBe(testUser.username);
+      expect(res.data.profile.rank).toBeNull();
+      expect(res.data.profile.stats.totalSubmissions).toBe(0);
+      expect(res.data.profile.recentSolved).toEqual([]);
+    });
+
+    it("GET /users - should rank a user once they solve a problem", async () => {
+      const user = await prisma.user.findUniqueOrThrow({ where: { username: testUser.username } });
+      const submission = await prisma.submission.create({
+        data: { userId: user.id, questionId: "two-sum", code: "print()", language: "python", status: "Accepted" },
+      });
+      createdSubmissionIds.push(submission.id);
+
+      const res = await api.get("/users", { headers: { Cookie: authCookie }, params: { limit: 100 } });
+
+      expect(res.status).toBe(200);
+      expect(res.data.me.username).toBe(testUser.username);
+      expect(res.data.me.solved).toBe(1);
+      expect(res.data.me.difficulty.Easy).toBe(1);
+      expect(res.data.me.acceptanceRate).toBe(100);
+      // Ranks on the first page run 1..n, and internal ids are never exposed.
+      res.data.users.forEach((entry: any, index: number) => {
+        expect(entry.rank).toBe(index + 1);
+        expect(entry.userId).toBeUndefined();
+      });
+    });
+
+    it("GET /users/:username - should show rank and solved problems on the profile", async () => {
+      const [profileRes, boardRes] = await Promise.all([
+        api.get(`/users/${testUser.username}`, { headers: { Cookie: authCookie } }),
+        api.get("/users", { headers: { Cookie: authCookie } }),
+      ]);
+
+      expect(profileRes.status).toBe(200);
+      const profile = profileRes.data.profile;
+      expect(profile.rank).toBe(boardRes.data.me.rank);
+      expect(profile.stats.solvedCount).toBe(1);
+      expect(profile.recentSolved[0].questionId).toBe("two-sum");
+      expect(profile.recentSolved[0].language).toBe("python");
+    });
+
+    it("GET /users - should paginate", async () => {
+      const res = await api.get("/users", { headers: { Cookie: authCookie }, params: { limit: 1, page: 1 } });
+
+      expect(res.status).toBe(200);
+      expect(res.data.users.length).toBeLessThanOrEqual(1);
+      expect(res.data.pagination.limit).toBe(1);
+      expect(res.data.pagination.total).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

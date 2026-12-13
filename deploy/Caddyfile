@@ -1,7 +1,7 @@
 {$DOMAIN} {
-	# API. The /auth and /submissions pages do not match these paths, so
-	# refreshing them still loads the app.
-	@api path /auth/* /submission/* /questions /questions/* /health
+	# API. The /auth, /submissions, /leaderboard and /u/<name> pages do not
+	# match these paths, so refreshing them still loads the app.
+	@api path /auth/* /submission/* /questions /questions/* /users /users/* /health
 	handle @api {
 		reverse_proxy backend:3001
 	}
