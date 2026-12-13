@@ -68,6 +68,8 @@ async function startExecContainer(session: ExecutionSession): Promise<string> {
   const startArgs = [
     "run",
     "-d",
+    // If the worker dies before cleanup, Docker still deletes the container once `sleep` ends.
+    "--rm",
     "--name", containerName,
     ...hardeningArgs(`${session.memoryLimitMb}m`, DOCKER_CPUS),
     "-v", volumeMount,
