@@ -9,7 +9,8 @@
     "build": "bun build index.ts --outdir dist --target bun",
     "start": "bun run dist/index.js",
     "problems:verify": "bun run scripts/verify-problems.ts",
-    "load-test": "bun run scripts/load-test.ts",
+    "load-test": "BUN_CONFIG_MAX_HTTP_REQUESTS=10000 bun run scripts/load-test.ts",
+    "user-load-test": "BUN_CONFIG_MAX_HTTP_REQUESTS=10000 bun run scripts/user-load-test.ts",
     "sandbox:attacks": "bun run scripts/sandbox-attacks.ts",
     "typecheck": "tsc --noEmit -p ."
   },
