@@ -10,6 +10,8 @@ User code never runs on the API server. It goes through a Redis job queue to sep
 
 **Languages:** C++ · Python · JavaScript
 
+**Load tested:** 100 active users with a p95 verdict time of 1.6 s, and a burst of 300 submissions with none lost (on an M4 laptop, 4 jobs at once). [Details](#performance--reliability)
+
 ![Solving a problem in the editor](docs/recording.gif)
 
 ---
