@@ -19,6 +19,7 @@ bun run db:generate                                   # regenerate Prisma client
 bun run problems:verify [id ...]                      # run reference solutions + starter stubs in the sandbox
 bun run sandbox:attacks [name ...]                    # hostile programs (escapes, fork/memory bombs) must be contained
 bun run load-test [--count N]                         # burst of submissions via the API; needs backend+worker, db:seed:demo, high SUBMISSION_RATE_LIMIT_MAX
+bun run user-load-test [--users 25,50,100]            # simulated users (browse, run, submit) in stages until one fails; same setup as load-test, --read-only skips the judge
 
 bun run dev                                           # all apps (turbo, runs db:generate first)
 bun run dev:backend | dev:worker | dev:frontend       # one app

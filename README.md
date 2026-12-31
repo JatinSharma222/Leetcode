@@ -240,6 +240,7 @@ To run a single app: `bun run dev:frontend`, `bun run dev:backend`, or `bun run 
 | `bun run problems:verify` | Check every problem's reference solution and starter code in the sandbox |
 | `bun run sandbox:attacks` | Run hostile programs through the sandbox and check each is contained |
 | `bun run load-test` | Send a burst of submissions through the API and report throughput and latency |
+| `bun run user-load-test` | Simulate more and more active users (browse, run, submit) to find how many the site can handle |
 
 ---
 
