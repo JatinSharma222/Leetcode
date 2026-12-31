@@ -134,6 +134,8 @@ C++ is compiled once per submission in a separate container, not once per test. 
 
 Latency here is mostly time spent queueing behind the rest of the burst. Adding workers shortens the queue. On an idle judge, a single Python submission returns its verdict in about 0.4 s.
 
+**Larger burst.** 300 submissions at once, with one worker running 4 jobs at a time, were all judged in 69.5 s (259 verdicts/min, p50 34.9 s, p95 65.5 s). All 300 were Accepted and none were lost.
+
 **Active users.** `bun run user-load-test` simulates people who browse, run, submit and read their results, pausing about 15 s between actions. That is roughly two judge jobs per user per minute, much busier than someone actually solving a problem. A stage passes if verdict p95 stays under 10 s, page reads p95 under 500 ms, at most 1% of Runs time out, and nothing else fails. Same laptop, one worker:
 
 | Jobs at once | Users | Run p95 | Run timeouts | Verdict p95 | Judged/min | Result |
