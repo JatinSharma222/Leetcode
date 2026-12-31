@@ -132,6 +132,19 @@ C++ is compiled once per submission in a separate container, not once per test. 
 
 Latency here is mostly time spent queueing behind the rest of the burst. Adding workers shortens the queue. On an idle judge, a single Python submission returns its verdict in about 0.4 s.
 
+**Active users.** `bun run user-load-test` simulates people who browse, run, submit and read their results, pausing about 15 s between actions. That is roughly two judge jobs per user per minute, much busier than someone actually solving a problem. A stage passes if verdict p95 stays under 10 s, page reads p95 under 500 ms, at most 1% of Runs time out, and nothing else fails. Same laptop, one worker:
+
+| Jobs at once | Users | Run p95 | Run timeouts | Verdict p95 | Judged/min | Result |
+| ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| 1 | 25 | 0.92 s | 0% | 1.15 s | 49 | pass |
+| 1 | 50 | 3.62 s | 0% | 3.82 s | 94 | pass |
+| 1 | 100 | 15.00 s | 34.4% | 17.92 s | 111 | fail |
+| 4 | 50 | 0.91 s | 0% | 1.21 s | 96 | pass |
+| 4 | 100 | 1.09 s | 0% | 1.55 s | 198 | pass |
+| 4 | 200 | 13.30 s | 0% | 13.96 s | 304 | fail |
+
+The judge is the limit, not the API: with browsing only, 2,000 users (400 requests/s) got a p95 of 5 ms with no errors. These are laptop numbers; the small live server will handle fewer.
+
 **Crash test.** With two workers running a 60-submission burst, one was killed with `kill -9` mid-run. Its two in-flight jobs were requeued once their leases expired, and all 60 submissions were still Accepted. None were left in `Processing`. The slowest one finished in 58 s, which is the 30 s lease plus up to 15 s for the sweep, then judging.
 
 ---
